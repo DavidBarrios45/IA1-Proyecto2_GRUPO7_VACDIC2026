@@ -162,6 +162,8 @@ class Agenda:
         try:
             with self.transaccion(identidad) as db:
                 db.execute("SELECT pg_advisory_xact_lock(8005, %s)", (sucursal,))
+                if inicio <= _ahora():
+                    raise ErrorCita("El inicio de la cita debe estar en el futuro.")
                 duracion, ventanas = self._horarios(
                     db, servicio, sucursal, inicio.date()
                 )
