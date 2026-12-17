@@ -1,13 +1,6 @@
 -- Proyecto 2 · Robotín · Base de Citas · citas.sql
 -- Configura la extensión btree_gist, la restricción de exclusión (sin traslapes),
 -- el usuario robotin_citas (sin privilegios de dueño ni superusuario) y Row-Level Security (RLS).
---
--- Uso sin edición manual (toma la contraseña de la variable de entorno ROBOTIN_CITAS_PASSWORD):
---   export ROBOTIN_CITAS_PASSWORD="clave_segura_no_en_git"
---   psql -U postgres -d citas -v ON_ERROR_STOP=1 -f bd/citas/citas.sql
---
--- O pasándola explícitamente como variable psql:
---   psql -U postgres -d citas -v ON_ERROR_STOP=1 -v robotin_citas_password="clave" -f bd/citas/citas.sql
 
 \set ON_ERROR_STOP on
 SELECT to_regclass('agenda.cita') IS NOT NULL AS existe_esquema \gset
@@ -79,7 +72,9 @@ REVOKE ALL ON ALL SEQUENCES IN SCHEMA agenda FROM PUBLIC;
 
 GRANT USAGE ON SCHEMA agenda TO robotin_citas;
 GRANT SELECT ON agenda.servicio, agenda.horario_atencion TO robotin_citas;
-GRANT SELECT, INSERT, UPDATE ON agenda.cita TO robotin_citas;
+REVOKE UPDATE ON agenda.cita FROM robotin_citas;
+GRANT SELECT, INSERT ON agenda.cita TO robotin_citas;
+GRANT UPDATE (estado, asistio) ON agenda.cita TO robotin_citas;
 GRANT USAGE, SELECT ON SEQUENCE agenda.cita_cita_id_seq TO robotin_citas;
 
 -- 5. Seguridad por filas (Row-Level Security) en agenda.cita
