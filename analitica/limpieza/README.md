@@ -16,3 +16,11 @@ Los notebooks también pueden importar `limpiar_tablas` de `analitica.limpieza.s
 - Unifica fechas ISO y formatos locales día/mes/año. Usa la fecha de registro como referencia de siglo en nacimientos con año corto, conserva los nacimientos desconocidos como nulos y excluye ventas sin fecha válida.
 - Excluye valores que violan reglas del negocio, como cantidad no positiva, descuento fuera de 0–100 y costo de catálogo no positivo. Cuenta valores altos de cantidad y precio por encima de Q3 + 3 × RIC, cuando el RIC es positivo. Los conserva porque pueden representar ventas válidas.
 - Unifica nombres equivalentes por mayúsculas, tildes y espacios. Para laboratorios compara además sin sufijos societarios comunes. Acota la equivalencia de productos por laboratorio, principio activo y presentación.
+
+## Verificación
+
+`python -m pytest -q analitica/limpieza/tests` verifica las reglas con datos sintéticos.
+El reporte reproducible sobre los datos del tutor es `calidad.json`. Distingue
+las exclusiones de las correcciones e indica cuántas filas y nulos quedaron.
+En la muestra del repositorio se pasó de 6 160 a 6 047 ventas, se reconstruyeron
+125 totales y se normalizaron 1 484 fechas de venta.
