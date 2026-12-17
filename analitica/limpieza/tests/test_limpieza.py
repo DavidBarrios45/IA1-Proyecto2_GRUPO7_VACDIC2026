@@ -155,3 +155,16 @@ def test_aliases_sin_mezclar_distintas_presentaciones(tablas):
     assert limpio["producto"]["laboratorio"].tolist() == ["Ejemplo"] * 3
     assert limpio["producto"]["nombre"].tolist() == ["Crème", "Crème", "CREME"]
     assert reporte["cambios"]["producto"]["nombre_unificados"] == 1
+
+
+def test_fecha_de_nacimiento_opcional_en_entrada(tablas):
+    tablas["cliente"] = tablas["cliente"].drop(columns="fecha_nacimiento")
+    limpio, _ = limpiar_tablas(tablas)
+    assert limpio["cliente"]["cliente_id"].tolist() == [101]
+    assert "fecha_nacimiento" not in limpio["cliente"]
+
+
+def test_error_claro_si_falta_una_tabla(tablas):
+    del tablas["sucursal"]
+    with pytest.raises(ValueError, match="Falta la tabla sucursal"):
+        limpiar_tablas(tablas)
