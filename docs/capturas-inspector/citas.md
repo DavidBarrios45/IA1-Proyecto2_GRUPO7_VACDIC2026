@@ -24,6 +24,7 @@ para aislar esta sesión de pruebas. El puerto del despliegue es 8005.
 
 | Operación | Resultado |
 |---|---|
+| Descubrimiento MCP con JWT de farmacéutico | [Catálogo y esquema de la tool](citas-catalogo.png) |
 | `consultar_disponibilidad` con servicio y fecha válidos | [Disponibilidad en intervalos de 20 minutos](citas-tool-valida.png) |
 | `consultar_disponibilidad` con servicio inexistente | [Error de validación](citas-tool-invalida.png) |
 | Listado de recursos y lectura de la política de cancelación | [Recursos, plantilla y respuesta](citas-recursos.png) |
