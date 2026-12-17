@@ -161,6 +161,7 @@ class Agenda:
         nuevo_evento = None
         try:
             with self.transaccion(identidad) as db:
+                db.execute("SELECT pg_advisory_xact_lock(8005, %s)", (sucursal,))
                 duracion, ventanas = self._horarios(
                     db, servicio, sucursal, inicio.date()
                 )

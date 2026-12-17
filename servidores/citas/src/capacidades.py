@@ -107,12 +107,12 @@ def registrar_capacidades(mcp: CitasMCP, agenda: Agenda):
         openWorldHint=True,
     )
 
-    @mcp.tool(annotations=lectura)
+    @mcp.tool(structured_output=True, annotations=lectura)
     async def listar_servicios() -> list[dict]:
         """Lista los servicios, su duración y las sucursales y horarios donde se ofrecen."""
         return await run_sync(agenda.servicios, mcp.identidad)
 
-    @mcp.tool(annotations=disponibilidad)
+    @mcp.tool(structured_output=True, annotations=disponibilidad)
     async def consultar_disponibilidad(
         servicio: str, sucursal: Sucursal, fecha: date
     ) -> list[str]:
@@ -121,7 +121,9 @@ def registrar_capacidades(mcp: CitasMCP, agenda: Agenda):
             agenda.disponibilidad, mcp.identidad, servicio, sucursal, fecha
         )
 
-    @mcp.tool(annotations=alta, meta={"requiere_confirmacion": True})
+    @mcp.tool(
+        structured_output=True, annotations=alta, meta={"requiere_confirmacion": True}
+    )
     async def agendar_cita(
         servicio: str,
         sucursal: Sucursal,
@@ -133,22 +135,30 @@ def registrar_capacidades(mcp: CitasMCP, agenda: Agenda):
             agenda.agendar, mcp.identidad, servicio, sucursal, inicio, cliente_id
         )
 
-    @mcp.tool(annotations=lectura)
+    @mcp.tool(structured_output=True, annotations=lectura)
     async def mis_citas() -> list[dict]:
         """Muestra las próximas citas activas del cliente autenticado."""
         return await run_sync(agenda.mis_citas, mcp.identidad)
 
-    @mcp.tool(annotations=escritura, meta={"requiere_confirmacion": True})
+    @mcp.tool(
+        structured_output=True,
+        annotations=escritura,
+        meta={"requiere_confirmacion": True},
+    )
     async def cancelar_cita(cita_id: CitaId) -> dict:
         """Cancela una cita visible para el usuario dentro del plazo del servicio. Pide confirmación antes de llamarla."""
         return await run_sync(agenda.cancelar, mcp.identidad, cita_id)
 
-    @mcp.tool(annotations=lectura)
+    @mcp.tool(structured_output=True, annotations=lectura)
     async def agenda_sucursal(sucursal: Sucursal, fecha: date) -> list[dict]:
         """Consulta la agenda de una sucursal en una fecha local AAAA-MM-DD. Solo para personal autorizado."""
         return await run_sync(agenda.agenda_sucursal, mcp.identidad, sucursal, fecha)
 
-    @mcp.tool(annotations=escritura, meta={"requiere_confirmacion": True})
+    @mcp.tool(
+        structured_output=True,
+        annotations=escritura,
+        meta={"requiere_confirmacion": True},
+    )
     async def registrar_asistencia(cita_id: CitaId, asistio: bool) -> dict:
         """Registra asistencia o inasistencia de una cita de la sucursal. Pide confirmación antes de llamarla."""
         return await run_sync(
