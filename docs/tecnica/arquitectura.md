@@ -10,10 +10,10 @@ corresponde, se refuerza con permisos en PostgreSQL.
 
 | PC | Componente | Stack | Puerto y ruta |
 |---|---|---|---|
-| Álvaro | Medicina | Python, SDK MCP para Python, SWI-Prolog | `8001/mcp` |
-| Álvaro | Soporte | Go, SDK MCP para Go, RAG local | `8002/mcp` |
-| Nicole | Marketing | TypeScript, SDK MCP para TypeScript, ONNX y reglas JSON | `8003/mcp` |
-| Nicole | Base de datos | Go, SDK MCP para Go, PostgreSQL | `8004/mcp`, PostgreSQL local `5433` |
+| Nicole | Medicina | Python, SDK MCP para Python, SWI-Prolog | `8001/mcp` |
+| Nicole | Soporte | Go, SDK MCP para Go, RAG local | `8002/mcp` |
+| Álvaro | Marketing | TypeScript, SDK MCP para TypeScript, ONNX y reglas JSON | `8003/mcp` |
+| Álvaro | Base de datos | Go, SDK MCP para Go, PostgreSQL | `8004/mcp`, PostgreSQL local `5433` |
 | Enner | Citas | Python, SDK MCP para Python, psycopg y Google Calendar | `8005/mcp`, PostgreSQL local `5434` |
 | David | Robotín | Python, LangChain/LangGraph | Puerto de la interfaz definido en el despliegue |
 
@@ -86,10 +86,9 @@ Marketing consume los [artefactos de abandono y reglas](../../models/README.md).
 
 ## Insumos por integrar
 
-- Álvaro aporta esquemas efectivos de Medicina y Soporte, decisiones del índice
-  RAG y el reporte de reglas de asociación (#59 corresponde a los
-  insumos de Álvaro).
-- Nicole aporta permisos y vistas de Farmacia, esquemas de Base de datos y
-  Marketing, decisiones de K-means y el reporte de abandono (#61).
+- Nicole aporta los esquemas de Medicina y Soporte, las decisiones de RAG
+  y el reporte de reglas de asociación (#59).
+- Álvaro aporta permisos y vistas de Farmacia, los esquemas de Base de datos
+  y Marketing, las decisiones de K-means y el reporte de abandono (#61).
 - David aporta la secuencia general de Robotín, `roles.yaml`, `servers.yaml`,
   configuración de red y los reportes de pronóstico y evaluación (#65 y #66).
