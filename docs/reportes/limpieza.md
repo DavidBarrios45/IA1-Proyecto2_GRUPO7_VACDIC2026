@@ -2,15 +2,9 @@
 
 Se ejecutó el módulo M9 sobre los cinco CSV de `datos/practica/`.
 
-```bash
-python -m pip install -r analitica/limpieza/requirements.txt
-python -m analitica.limpieza.src.limpieza datos/practica /tmp/robotin-m9
-```
-
-`/tmp/robotin-m9/calidad.json` contiene los nulos por columna, conteos por
-regla e identificadores y fila de origen de **todos los descartes**. Los cambios
-siguientes corresponden a la muestra del repositorio. El mismo comando genera
-un reporte independiente para cada nueva entrada.
+El reporte generado `calidad.json` registra los nulos por columna, conteos
+por regla e identificadores y fila de origen de **todos los descartes**.
+Los resultados corresponden a la muestra del repositorio.
 
 | Tabla | Filas antes → después | Nulos antes → después | Duplicados exactos retirados | Duplicados lógicos retirados |
 |---|---:|---:|---:|---:|
