@@ -75,6 +75,18 @@ def test_robotin_citas_no_es_superusuario_ni_dueno() -> None:
         ).fetchone()
         assert rls == (True, True)
 
+        modificables = conn.execute(
+            """
+            SELECT column_name
+            FROM information_schema.column_privileges
+            WHERE grantee = 'robotin_citas' AND table_schema = 'agenda'
+              AND table_name = 'cita' AND privilege_type = 'UPDATE'
+            ORDER BY column_name
+            """
+        ).fetchall()
+        assert modificables == [("asistio",), ("estado",)]
+
+
 
 def test_rls_cliente_solo_ve_inserta_y_cancela_sus_propias_citas() -> None:
     inicio_1, fin_1 = _rango_futuro(24)
