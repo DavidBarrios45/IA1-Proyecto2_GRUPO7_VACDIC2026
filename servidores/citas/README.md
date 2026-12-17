@@ -5,16 +5,17 @@
 | Responsable | Enner (Integrante 3) |
 | Stack | Python, SDK oficial MCP para Python, API de Google Calendar, `psycopg` |
 | Puerto | `:8005/mcp` (Streamable HTTP) |
-| Roles | cliente, farmacéutico, gerente |
-| Pruebas | `pytest` con cliente MCP real y calendario simulado (sin credenciales reales en CI) |
+| Roles | Cliente, farmacéutico y gerente |
+| Pruebas | Cliente MCP oficial, PostgreSQL y calendario simulado |
 
-- Rol, `cliente_id` y `sucursal_id` salen solo del JWT; se aplican con `SET LOCAL` y RLS (`bd/citas/citas.sql`).
-- Credenciales de Google: **fuera del repositorio** (ver `.env.example`).
-- Capacidades: 7 tools, 3 resources, 2 prompts (ver enunciado, módulo 6).
+El JWT determina el rol y la identidad. El descubrimiento y la ejecución
+filtran las capacidades por rol. PostgreSQL controla el acceso a las citas
+mediante RLS y evita reservas activas solapadas por sucursal.
 
-## Transporte y autenticación
+La API de Calendar aporta disponibilidad y sincroniza los eventos.
+PostgreSQL conserva la relación entre la cita y el cliente. Los eventos
+usan un identificador interno y carecen de invitados o datos personales.
+Las herramientas de escritura declaran que Robotín debe confirmar la acción.
 
-El servidor expone `/mcp` por Streamable HTTP. Cada petición requiere un
-JWT de Robotín en `Authorization` y cualquier origen web debe estar
-autorizado. `estado_citas` es la capacidad del esqueleto que comprueba
-la conexión autenticada.
+El servicio recibe su configuración por entorno. Las credenciales que usa
+la PC de Enner se almacenan fuera del repositorio.
