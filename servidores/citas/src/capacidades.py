@@ -96,8 +96,12 @@ class CitasMCP(FastMCP):
         ]
 
     async def call_tool(self, name, arguments):
-        if self.identidad.rol not in TOOLS.get(name, ()):
+        rol = self.identidad.rol
+        if rol not in TOOLS.get(name, ()):
             raise ToolError("Herramienta no disponible para este rol.")
+        if name == "agendar_cita" and rol == Cliente:
+            arguments = dict(arguments)
+            arguments.pop("cliente_id", None)
         return await super().call_tool(name, arguments)
 
     async def list_resources(self):
