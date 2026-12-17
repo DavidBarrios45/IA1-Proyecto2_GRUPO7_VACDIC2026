@@ -221,3 +221,23 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Proyecto Robotín ---
+# Credenciales y secretos (NUNCA en Git)
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+service-account*.json
+google-credentials*.json
+token.json
+secrets/
+
+# Node / Go / datos locales
+node_modules/
+dist/
+*.exe
+*.test
+.chroma/
+indice_vectorial/
