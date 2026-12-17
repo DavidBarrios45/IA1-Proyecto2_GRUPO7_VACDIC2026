@@ -8,8 +8,8 @@ Sistema con fines exclusivamente académicos. Los datos son ficticios y no susti
 
 | Integrante | Persona | Componentes |
 |:-:|---|---|
-| 1 | Álvaro | Medicina (`:8001`), Soporte RAG (`:8002`), M12 reglas de asociación |
-| 2 | Nicole | Marketing (`:8003`), Base de datos (`:8004`), `roles.sql`, M11 abandono |
+| 1 | Nicole | Medicina (`:8001`), Soporte RAG (`:8002`), M12 reglas de asociación |
+| 2 | Álvaro | Marketing (`:8003`), Base de datos (`:8004`), `roles.sql`, M11 abandono |
 | 3 | Enner | Citas (`:8005`), `citas.sql`, M9 limpieza, pipeline parametrizado |
 | 4 | David (capitán) | Robotín, repo/CI/red, M8 evaluación, M10 quiebres y pronóstico |
 
