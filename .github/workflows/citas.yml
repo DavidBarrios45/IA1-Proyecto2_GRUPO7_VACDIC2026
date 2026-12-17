@@ -35,10 +35,12 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
+      # El repositorio usa SHA-256. El archivo de la API preserva el commit exacto.
+      - name: Descargar el código del commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
