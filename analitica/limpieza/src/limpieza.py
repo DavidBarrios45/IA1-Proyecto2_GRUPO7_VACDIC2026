@@ -209,6 +209,8 @@ def limpiar_tablas(
     """Devuelve copias tipadas y un reporte auditable. Conserva columnas adicionales."""
 
     for nombre, clave in CLAVES.items():
+        if nombre not in entrada:
+            raise ValueError(f"Falta la tabla {nombre}.")
         faltan = {clave, *REQUERIDAS[nombre]} - set(entrada[nombre])
         if faltan:
             raise ValueError(f"{nombre}: faltan columnas {', '.join(sorted(faltan))}")
@@ -304,11 +306,12 @@ def limpiar_tablas(
         tablas[nombre] = tabla
 
     cliente = tablas["cliente"]
-    invalido = cliente["fecha_nacimiento"].gt(cliente["fecha_registro"])
-    calidad.cambios["cliente"]["nacimientos_posteriores_al_registro"] = int(
-        invalido.sum()
-    )
-    cliente.loc[invalido, "fecha_nacimiento"] = pd.NaT
+    if "fecha_nacimiento" in cliente:
+        invalido = cliente["fecha_nacimiento"].gt(cliente["fecha_registro"])
+        calidad.cambios["cliente"]["nacimientos_posteriores_al_registro"] = int(
+            invalido.sum()
+        )
+        cliente.loc[invalido, "fecha_nacimiento"] = pd.NaT
     for nombre in ("cliente", "sucursal", "producto", "venta", "detalle_venta"):
         obligatorios = set(REQUERIDAS[nombre]) - {"cliente_id", "total"}
         if nombre == "producto":
