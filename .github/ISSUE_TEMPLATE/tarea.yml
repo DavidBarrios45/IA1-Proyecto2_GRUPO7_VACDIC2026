@@ -1,0 +1,31 @@
+name: Tarea
+description: Funcionalidad o trabajo del backlog, redactado como historia de usuario
+title: "T?.? "
+body:
+  - type: textarea
+    id: historia
+    attributes:
+      label: Historia de usuario
+      description: "Como [usuario], quiero [acción] para [beneficio]."
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Criterios de aceptación
+      description: Lista verificable, uno por línea.
+      value: |
+        - [ ] 
+        - [ ] 
+    validations:
+      required: true
+  - type: input
+    id: depende
+    attributes:
+      label: Depende de
+      description: Issues que deben estar listos antes (por ejemplo, #5, #10).
+  - type: markdown
+    attributes:
+      value: |
+        Antes de crear el issue: asigna responsable, una etiqueta de fase (`fase-1` o `fase-2`),
+        una o más de componente y el milestone. Convenciones en `docs/gestion/convenciones.md`.
