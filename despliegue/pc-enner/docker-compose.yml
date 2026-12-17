@@ -1,0 +1,49 @@
+services:
+  postgres-citas:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: ${CITAS_DB_NAME:-citas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+      ROBOTIN_CITAS_PASSWORD: ${ROBOTIN_CITAS_PASSWORD:?Defina ROBOTIN_CITAS_PASSWORD}
+    volumes:
+      - citas_datos:/var/lib/postgresql/data
+      - ../../bd/citas/01_esquema.sql:/docker-entrypoint-initdb.d/01_esquema.sql:ro
+      - ../../bd/citas/02_datos_ejemplo.sql:/docker-entrypoint-initdb.d/02_datos_ejemplo.sql:ro
+      - ../../bd/citas/03_verificar.sql:/docker-entrypoint-initdb.d/03_verificar.sql:ro
+      - ../../bd/citas/citas.sql:/docker-entrypoint-initdb.d/04_citas.sql:ro
+    ports:
+      - "127.0.0.1:${CITAS_DB_PORT:-5434}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  mcp-citas:
+    build: ../../servidores/citas
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET}
+      ORIGINS_PERMITIDOS: ${ORIGINS_PERMITIDOS:-}
+      CITAS_DB_HOST: postgres-citas
+      CITAS_DB_PORT: '5432'
+      CITAS_DB_NAME: ${CITAS_DB_NAME:-citas}
+      ROBOTIN_CITAS_PASSWORD: ${ROBOTIN_CITAS_PASSWORD:?Defina ROBOTIN_CITAS_PASSWORD}
+      GOOGLE_CREDENTIALS_FILE: /run/secrets/citas-google.json
+    volumes:
+      - type: bind
+        source: ${GOOGLE_CREDENTIALS_FILE:?Defina la ruta absoluta del JSON de Google}
+        target: /run/secrets/citas-google.json
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "${CITAS_BIND_HOST:-127.0.0.1}:8005:8005"
+    depends_on:
+      postgres-citas:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  citas_datos:
