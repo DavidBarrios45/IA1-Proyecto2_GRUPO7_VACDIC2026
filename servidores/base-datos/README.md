@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Responsable | Nicole (Integrante 2) |
+| Responsable | Álvaro (Integrante 2) |
 | Stack | Go, SDK oficial MCP para Go, `pgx` |
 | Puerto | `:8004/mcp` (Streamable HTTP) |
 | Roles | cliente, farmacéutico, gerente |

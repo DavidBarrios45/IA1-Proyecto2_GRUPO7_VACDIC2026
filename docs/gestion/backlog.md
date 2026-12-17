@@ -6,16 +6,16 @@
 ## Cómo leer este documento
 
 - **Código de tarea** `Tm.n`: `m` es el milestone y `n` el consecutivo. Va al inicio del título del issue, como en el proyecto #1. Ejemplo: `T3.5 Servidor de Base de datos: tools, resources y prompts`.
-- **Responsable:** Álvaro (A), Nicole (N), Enner (E), David (D). Corresponden a los integrantes 1, 2, 3 y 4 del plan.
+- **Responsable:** Nicole (N), Álvaro (A), Enner (E), David (D). Corresponden a los integrantes 1, 2, 3 y 4 del plan.
 - **Etiquetas:** siempre una de fase (`fase-1` o `fase-2`) y una o más de componente. Las tareas transversales de repositorio y red llevan `fase-1`, porque la Fase 1 es la que las necesita primero.
-- **Revisor:** se define en `convenciones.md` (Álvaro→Nicole, Nicole→David, Enner→Álvaro, David→Enner). Cada PR lo aprueba otro integrante.
+- **Revisor:** se define en `convenciones.md` (Nicole→Álvaro, Álvaro→David, Enner→Nicole, David→Enner). Cada PR lo aprueba otro integrante.
 - **Fechas** de los milestones: ver `convenciones.md`.
 - **Dependencias:** se indican con `Depende de`. Un issue no pasa a `En progreso` sin lo que necesita.
 - Los criterios de aceptación de cada tarea salen del enunciado (`docs/enunciado/PR2_enunciado.pdf`) y de `plan_distribucion.md`.
 
 ## Resumen
 
-| Milestone                         | Fecha | Álvaro | Nicole | Enner  | David  | Total  |
+| Milestone                         | Fecha | Nicole | Álvaro | Enner  | David  | Total  |
 | --------------------------------- | :---: | :----: | :----: | :----: | :----: | :----: |
 | M1 · Cimientos, repo y contratos  | 17/12 |   2    |   2    |   3    |   7    |   14   |
 | M2 · Desarrollo core y limpieza   | 18/12 |   2    |   2    |   3    |   3    |   10   |
@@ -104,7 +104,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T1.8 Esqueleto del servidor de Medicina con JWT
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `medicina` · **Milestone:** M1
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `medicina` · **Milestone:** M1
 - **Historia:** Como integrante, quiero un servidor MCP mínimo de Medicina en `:8001/mcp` que valide el JWT para que el equipo pruebe la conexión.
 - **Criterios de aceptación:**
   - [ ] Servidor en Python con el SDK oficial, por Streamable HTTP en `/mcp`.
@@ -113,7 +113,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T1.9 Esqueleto del servidor de Soporte con JWT
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `soporte` · **Milestone:** M1
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `soporte` · **Milestone:** M1
 - **Historia:** Como integrante, quiero un servidor MCP mínimo de Soporte en `:8002/mcp` para validar Go por Streamable HTTP.
 - **Criterios de aceptación:**
   - [ ] Servidor en Go con el SDK oficial, por Streamable HTTP en `/mcp`.
@@ -122,18 +122,18 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T1.10 Base de la farmacia en Docker y `roles.sql`
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `base-de-datos` · **Milestone:** M1
+- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `base-de-datos` · **Milestone:** M1
 - **Historia:** Como integrante, quiero los usuarios y vistas por rol en PostgreSQL para que los permisos se apliquen en la base de datos.
 - **Criterios de aceptación:**
-  - [ ] La base de la farmacia corre en Docker en la PC de Nicole con los scripts del tutor.
+  - [ ] La base de la farmacia corre en Docker en la PC de Álvaro con los scripts del tutor.
   - [ ] `bd/farmacia/roles.sql` crea `robotin_auth`, `robotin_cliente`, `robotin_farmaceutico` y `robotin_gerente`. Ninguno es dueño de tablas ni superusuario.
   - [ ] Las vistas por rol usan `GRANT SELECT` y `REVOKE`. El cliente no ve costos, existencias exactas, ventas ni otros clientes.
   - [ ] `roles.sql` se puede aplicar sobre una base nueva sin edición manual.
-  - [ ] Los nombres exactos de las vistas se publican en `docs/tecnica/vistas-sql.md` para Álvaro y David.
+  - [ ] Los nombres exactos de las vistas se publican en `docs/tecnica/vistas-sql.md` para Nicole y David.
 
 ### T1.11 Esqueleto del servidor de Base de datos
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `base-de-datos` · **Milestone:** M1
+- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `base-de-datos` · **Milestone:** M1
 - **Historia:** Como integrante, quiero el servidor de BD en `:8004/mcp` para desbloquear a Medicina, Marketing y Robotín.
 - **Criterios de aceptación:**
   - [ ] Servidor en Go con el SDK oficial y `pgx`, por Streamable HTTP en `/mcp`.
@@ -178,7 +178,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T2.1 Adaptar la base de conocimiento de Prolog a la farmacia
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `medicina` · **Milestone:** M2
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `medicina` · **Milestone:** M2
 - **Historia:** Como farmacéutico, quiero que el sistema experto razone en Prolog sobre diagnóstico y contraindicaciones para recibir recomendaciones seguras.
 - **Criterios de aceptación:**
   - [ ] La base `.pl` del proyecto #1 está adaptada a la farmacia en `servidores/medicina/prolog/`.
@@ -188,7 +188,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T2.2 Indexación RAG del catálogo y las políticas
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `soporte` · **Milestone:** M2
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `soporte` · **Milestone:** M2
 - **Historia:** Como cliente, quiero que Soporte encuentre productos y políticas por significado para obtener precios exactos con su fuente.
 - **Criterios de aceptación:**
   - [ ] Embeddings con Ollama e índice vectorial local en archivos.
@@ -198,7 +198,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T2.3 Marketing: variables por cliente y K-means
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `marketing` · **Milestone:** M2
+- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `marketing` · **Milestone:** M2
 - **Historia:** Como gerente, quiero segmentar a los clientes por comportamiento para dirigir campañas.
 - **Criterios de aceptación:**
   - [ ] Variables por cliente (RFM, categorías, promociones, sucursal habitual), escaladas antes de agrupar.
@@ -207,7 +207,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T2.4 Pruebas de permisos de la BD en CI
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `base-de-datos`, `devops` · **Milestone:** M2
+- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `base-de-datos`, `devops` · **Milestone:** M2
 - **Historia:** Como integrante, quiero pruebas automáticas de permisos para garantizar que ningún rol lea más de lo permitido.
 - **Criterios de aceptación:**
   - [ ] El CI levanta PostgreSQL, ejecuta `roles.sql` y comprueba los permisos.
@@ -279,7 +279,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T3.1 Medicina: tools, resources y prompts
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `medicina` · **Milestone:** M3
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `medicina` · **Milestone:** M3
 - **Historia:** Como farmacéutico, quiero diagnósticos y recomendaciones seguras para atender a un paciente.
 - **Criterios de aceptación:**
   - [ ] 5 tools: `diagnosticar`, `recomendar_medicamento`, `verificar_interacciones`, `revisar_existencias`, `sugerir_alternativa`.
@@ -289,7 +289,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T3.2 Medicina: reglas de seguridad y conexión a Base de datos
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `medicina` · **Milestone:** M3
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `medicina` · **Milestone:** M3
 - **Historia:** Como farmacéutico, quiero que el sistema nunca recomiende un medicamento contraindicado ni invente una dosis.
 - **Criterios de aceptación:**
   - [ ] Cero medicamentos contraindicados, referencia ante signos de alarma antes de recomendar, sin dosis inventadas, y entradas fuera de rango rechazadas.
@@ -300,7 +300,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T3.3 Medicina: pruebas con cliente MCP real
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `medicina`, `devops` · **Milestone:** M3
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `medicina`, `devops` · **Milestone:** M3
 - **Historia:** Como integrante, quiero pruebas automáticas del servidor para detectar regresiones sin usar un modelo de lenguaje.
 - **Criterios de aceptación:**
   - [ ] `pytest` con un cliente MCP real y sin LLM.
@@ -309,7 +309,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T3.4 Soporte: tools, resources y prompts
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `soporte` · **Milestone:** M3
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `soporte` · **Milestone:** M3
 - **Historia:** Como cliente, quiero saber precios y políticas con su fuente, y que el sistema diga «no lo sé» cuando no hay información.
 - **Criterios de aceptación:**
   - [ ] 4 tools: `buscar_producto`, `consultar_precio`, `consultar_politica`, `reindexar_catalogo` (marcada como modifica datos y ejecutable por CLI).
@@ -320,7 +320,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T3.5 Soporte: pruebas con cliente MCP real
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `soporte`, `devops` · **Milestone:** M3
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `soporte`, `devops` · **Milestone:** M3
 - **Historia:** Como integrante, quiero pruebas automáticas de Soporte para garantizar que no invente precios.
 - **Criterios de aceptación:**
   - [ ] `go test` con un cliente MCP real.
@@ -329,7 +329,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T3.6 Servidor de Base de datos: tools, resources y prompt
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `base-de-datos` · **Milestone:** M3
+- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `base-de-datos` · **Milestone:** M3
 - **Historia:** Como usuario de cualquier rol, quiero consultar solo lo que mi rol permite para obtener datos de la farmacia.
 - **Criterios de aceptación:**
   - [ ] 4 tools: `listar_vistas`, `describir_vista`, `consultar` y `explicar_consulta` (solo gerente).
@@ -341,7 +341,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T3.7 Servidor de Base de datos: pruebas con cliente MCP real
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `base-de-datos`, `devops` · **Milestone:** M3
+- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `base-de-datos`, `devops` · **Milestone:** M3
 - **Historia:** Como integrante, quiero pruebas automáticas de la puerta a la base para detectar escapes de permisos.
 - **Criterios de aceptación:**
   - [ ] `go test` con un cliente MCP real.
@@ -350,7 +350,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T3.8 Marketing: tools, resources y prompts
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `marketing` · **Milestone:** M3
+- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `marketing` · **Milestone:** M3
 - **Historia:** Como gerente, quiero segmentar clientes y obtener campañas para dirigir las acciones de marketing.
 - **Criterios de aceptación:**
   - [ ] 8 tools, 5 resources y 3 prompts del enunciado.
@@ -361,7 +361,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T3.9 Marketing: pruebas con cliente MCP real
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `marketing`, `devops` · **Milestone:** M3
+- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `marketing`, `devops` · **Milestone:** M3
 - **Historia:** Como integrante, quiero pruebas automáticas de Marketing para garantizar el filtro por rol.
 - **Criterios de aceptación:**
   - [ ] Pruebas con Vitest o Jest y un cliente MCP real.
@@ -393,9 +393,9 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 - **Responsable:** Enner · **Etiquetas:** `fase-1`, `devops` · **Milestone:** M3
 - **Historia:** Como integrante, quiero levantar mis servidores con un comando para ensayar la calificación.
 - **Criterios de aceptación:**
-  - [ ] `Dockerfile` por servidor de todos y `docker-compose.yml` de `despliegue/pc-alvaro`, `pc-nicole` y `pc-enner`, incluyendo las PostgreSQL de cada PC.
+  - [ ] `Dockerfile` por servidor de todos y `docker-compose.yml` de `despliegue/pc-nicole`, `pc-alvaro` y `pc-enner`, incluyendo las PostgreSQL de cada PC.
   - [ ] Se levantan con `docker compose up`, con variables desde `.env`.
-  - [ ] Los Dockerfiles se coordinan con Álvaro y Nicole para sus servidores.
+  - [ ] Los Dockerfiles se coordinan con Nicole y Álvaro para sus servidores.
 - **Depende de:** T3.1, T3.4, T3.6, T3.8, T3.10 (se integra al final del día).
 
 ### T3.13 Robotín conectado a los 5 servidores
@@ -432,7 +432,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T4.1 Módulo 12: reglas de asociación
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-2`, `ml` · **Milestone:** M4
+- **Responsable:** Nicole · **Etiquetas:** `fase-2`, `ml` · **Milestone:** M4
 - **Historia:** Como gerente, quiero saber qué productos se compran juntos para decidir combos y acomodo.
 - **Criterios de aceptación:**
   - [ ] Notebook parametrizado que usa datos limpios, con canastas por venta y el nivel (producto, principio activo o categoría) justificado.
@@ -444,7 +444,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T4.2 Diez preguntas trampa de Soporte
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `soporte` · **Milestone:** M4
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `soporte` · **Milestone:** M4
 - **Historia:** Como integrante, quiero un conjunto de preguntas trampa para comprobar que Soporte no inventa precios.
 - **Criterios de aceptación:**
   - [ ] Al menos 10 preguntas: productos inexistentes, precios fuera del catálogo, presentaciones inexistentes, datos falsos y preguntas fuera de tema.
@@ -453,7 +453,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T4.3 Módulo 11: clasificador de abandono
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-2`, `ml` · **Milestone:** M4
+- **Responsable:** Álvaro · **Etiquetas:** `fase-2`, `ml` · **Milestone:** M4
 - **Historia:** Como gerente, quiero saber qué clientes van a dejar de comprar para lanzar campañas de retención.
 - **Criterios de aceptación:**
   - [ ] Etiqueta y variables sin mirar el futuro, con pruebas de no fuga en CI; el horizonte y las fechas de corte son parámetros.
@@ -466,7 +466,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T4.4 Integrar los modelos de abandono y reglas en Marketing
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-2`, `marketing`, `ml` · **Milestone:** M4
+- **Responsable:** Álvaro · **Etiquetas:** `fase-2`, `marketing`, `ml` · **Milestone:** M4
 - **Historia:** Como gerente, quiero consultar el riesgo de abandono y los productos relacionados desde Robotín.
 - **Criterios de aceptación:**
   - [ ] `riesgo_abandono` y `clientes_en_riesgo` usan el modelo ONNX con `onnxruntime-node`.
@@ -523,7 +523,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T5.1 Ajustar enrutamiento y descripciones de Medicina y Soporte
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `medicina`, `soporte` · **Milestone:** M5
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `medicina`, `soporte` · **Milestone:** M5
 - **Historia:** Como usuario, quiero que Robotín elija bien entre Medicina y Soporte.
 - **Criterios de aceptación:**
   - [ ] Descripciones de tools y prompts ajustadas según los fallos de T4.8.
@@ -532,7 +532,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T5.2 Integrar el módulo 12 al pipeline
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-2`, `ml` · **Milestone:** M5
+- **Responsable:** Nicole · **Etiquetas:** `fase-2`, `ml` · **Milestone:** M5
 - **Historia:** Como integrante, quiero que M12 corra dentro del pipeline maestro para reproducirlo en la calificación.
 - **Criterios de aceptación:**
   - [ ] El notebook de M12 corre dentro del pipeline con los parámetros de `papermill`.
@@ -541,7 +541,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T5.3 Verificar los modelos reales en Marketing
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-2`, `marketing`, `ml` · **Milestone:** M5
+- **Responsable:** Álvaro · **Etiquetas:** `fase-2`, `marketing`, `ml` · **Milestone:** M5
 - **Historia:** Como gerente, quiero que Marketing sirva los modelos nuevos tras reentrenar con otra base.
 - **Criterios de aceptación:**
   - [ ] Marketing carga los artefactos nuevos de `models/` al reiniciar.
@@ -550,7 +550,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T5.4 Integrar el módulo 11 al pipeline
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-2`, `ml` · **Milestone:** M5
+- **Responsable:** Álvaro · **Etiquetas:** `fase-2`, `ml` · **Milestone:** M5
 - **Historia:** Como integrante, quiero que M11 corra dentro del pipeline maestro para reentrenar en vivo.
 - **Criterios de aceptación:**
   - [ ] El notebook de M11 corre dentro del pipeline con el clasificador y el umbral como parámetros.
@@ -599,7 +599,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T6.1 Capturas de MCP Inspector de Medicina y Soporte
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `docs`, `medicina`, `soporte` · **Milestone:** M6
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `docs`, `medicina`, `soporte` · **Milestone:** M6
 - **Historia:** Como evaluador, quiero ver cada servidor en MCP Inspector para verificar sus capacidades.
 - **Criterios de aceptación:**
   - [ ] Una captura por servidor con tools, resources y prompts, y el comando para abrirlo.
@@ -608,7 +608,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T6.2 Manual de usuario
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `fase-2`, `docs` · **Milestone:** M6
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `fase-2`, `docs` · **Milestone:** M6
 - **Historia:** Como usuario, quiero un manual con capturas para usar Robotín con cada rol.
 - **Criterios de aceptación:**
   - [ ] Explica el inicio de sesión con cada rol, qué puede pedir cada uno, cómo agendar una cita, cómo reindexar el catálogo y cómo correr el pipeline contra una base nueva.
@@ -617,7 +617,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T6.3 Video demostrativo
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `fase-2`, `docs` · **Milestone:** M6
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `fase-2`, `docs` · **Milestone:** M6
 - **Historia:** Como evaluador, quiero un video corto que muestre todo el sistema.
 - **Criterios de aceptación:**
   - [ ] Dura un máximo de 6 minutos.
@@ -626,7 +626,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T6.4 Reporte del módulo 12
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-2`, `ml`, `docs` · **Milestone:** M6
+- **Responsable:** Nicole · **Etiquetas:** `fase-2`, `ml`, `docs` · **Milestone:** M6
 - **Historia:** Como evaluador, quiero el reporte de reglas de asociación para revisar su evaluación y decisiones.
 - **Criterios de aceptación:**
   - [ ] Documenta mínimos, reglas, evaluación contra la línea base y decisiones.
@@ -634,15 +634,15 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 
 ### T6.5 Capturas de MCP Inspector de Marketing y Base de datos
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `docs`, `marketing`, `base-de-datos` · **Milestone:** M6
+- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `docs`, `marketing`, `base-de-datos` · **Milestone:** M6
 - **Historia:** Como evaluador, quiero ver Marketing y Base de datos en MCP Inspector.
 - **Criterios de aceptación:**
   - [ ] Una captura por servidor y el comando para abrirlo.
   - [ ] Una tool con argumentos válidos y otra con inválidos, un resource y un prompt.
 
-### T6.6 Reporte del módulo 11 e insumos técnicos de Nicole
+### T6.6 Reporte del módulo 11 e insumos técnicos de Álvaro
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-2`, `ml`, `docs` · **Milestone:** M6
+- **Responsable:** Álvaro · **Etiquetas:** `fase-2`, `ml`, `docs` · **Milestone:** M6
 - **Historia:** Como evaluador, quiero el reporte del clasificador de abandono y la documentación de Marketing y Base de datos.
 - **Criterios de aceptación:**
   - [ ] Documenta etiqueta, variables, validación temporal, comparación de modelos, matriz de confusión, umbral e interpretación.
@@ -721,18 +721,18 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
   - [ ] Etiqueta de versión creada.
   - [ ] Todos los issues de los milestones están cerrados mediante PRs.
 
-### T7.2 Simulacro de defensa y entrega individual · Álvaro
+### T7.2 Simulacro de defensa y entrega individual · Nicole
 
-- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `fase-2`, `docs` · **Milestone:** M7
+- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `fase-2`, `docs` · **Milestone:** M7
 - **Historia:** Como integrante, quiero ensayar la defensa y entregar mi proyecto para cumplir la entrega individual.
 - **Criterios de aceptación:**
   - [ ] Revisión final de los PRs pendientes.
   - [ ] Puede explicar cualquier parte del sistema, en todos sus lenguajes.
   - [ ] Entrega en UEDI antes de las 23:59.
 
-### T7.3 Simulacro de defensa y entrega individual · Nicole
+### T7.3 Simulacro de defensa y entrega individual · Álvaro
 
-- **Responsable:** Nicole · **Etiquetas:** `fase-1`, `fase-2`, `docs` · **Milestone:** M7
+- **Responsable:** Álvaro · **Etiquetas:** `fase-1`, `fase-2`, `docs` · **Milestone:** M7
 - Mismos criterios que T7.2.
 
 ### T7.4 Simulacro de defensa y entrega individual · Enner
@@ -759,6 +759,6 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 ## Puntos abiertos para el equipo
 
 1. **Fechas (decidido):** M1 pasa al 17/12 y M5 al 23/12, para incluir la asesoría y el ensayo en las 4 PCs.
-2. **Reparto de M12 y M11:** el plan le asigna M12 a Álvaro y M11 a Nicole. Si el tiempo aprieta, M10 de David y M11 de Nicole son las tareas más pesadas de la Fase 2.
+2. **Reparto de M12 y M11:** el plan le asigna M12 a Nicole y M11 a Álvaro. Si el tiempo aprieta, M10 de David y M11 de Álvaro son las tareas más pesadas de la Fase 2.
 3. **Dockerfiles:** T3.12 los asigna a Enner por ser quien arma el compose de las PCs de servidores, pero el plan dice que cada integrante hace los suyos. Si prefieren eso, hay que repartir T3.12 en un issue por PC.
 4. **Issues de revisión:** las revisiones de PR cuentan para la participación, pero no son issues. Se acreditan en el informe con los PRs revisados.
