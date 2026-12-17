@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Responsable | Nicole (Integrante 2) |
+| Responsable | Álvaro (Integrante 2) |
 | Stack | TypeScript (Node.js), SDK oficial MCP para TypeScript, `ml-kmeans`, `onnxruntime-node` |
 | Puerto | `:8003/mcp` (Streamable HTTP) |
 | Roles | gerente (todo); cliente y farmacéutico solo `productos_relacionados` |

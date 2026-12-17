@@ -10,8 +10,8 @@ Registro de cómo quedó configurado el repositorio al cierre de M1: accesos, pr
 | Persona | Usuario de GitHub | Acceso |
 |---|---|---|
 | David (capitán) | `DavidBarrios45` | Propietario |
-| Álvaro | `AlvaroCeballos` | Colaborador (escritura) |
 | Nicole | `Yuliniclee` | Colaborador (escritura) |
+| Álvaro | `AlvaroCeballos` | Colaborador (escritura) |
 | Enner | `ennero` | Colaborador (escritura) |
 | Tutor | `JorgeBa3` | Invitación enviada con permiso de escritura. La aceptación depende del tutor |
 
