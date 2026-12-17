@@ -7,8 +7,8 @@
 
 | Integrante | Persona | Usuario de GitHub | Rol |
 |:-:|---|---|---|
-| 1 | Álvaro | `@AlvaroCeballos` | Conocimiento: Medicina, Soporte (RAG), reglas de asociación (M12) |
-| 2 | Nicole | `@Yuliniclee` | Datos y Marketing: BD farmacia, servidor de BD, Marketing, abandono (M11) |
+| 1 | Nicole | `@Yuliniclee` | Conocimiento: Medicina, Soporte (RAG), reglas de asociación (M12) |
+| 2 | Álvaro | `@AlvaroCeballos` | Datos y Marketing: BD farmacia, servidor de BD, Marketing, abandono (M11) |
 | 3 | Enner | `@ennero` | Citas, limpieza de datos (M9) y pipeline parametrizado |
 | 4 | David | `@DavidBarrios45` | Capitán: Robotín, repo/CI/red, evaluación (M8), quiebres y pronóstico (M10) |
 
@@ -27,7 +27,7 @@ Todos programan, todos revisan PRs y todos deben poder explicar cualquier parte 
 | Tablero | Columnas: `Backlog`, `Por hacer`, `En progreso`, `En revisión`, `Hecho` |
 | Pull requests | Uno por issue, con `Closes #N`. Ningún issue se cierra a mano |
 | Revisión | 1 aprobación de otro integrante, con comentarios reales, y CI en verde |
-| Revisor principal | Álvaro → Nicole · Nicole → David · Enner → Álvaro · David → Enner. Si no responde en 3 h en horario de trabajo, revisa cualquier otro |
+| Revisor principal | Nicole → Álvaro · Álvaro → David · Enner → Nicole · David → Enner. Si no responde en 3 h en horario de trabajo, revisa cualquier otro |
 
 ### Automatización del tablero
 
@@ -65,23 +65,23 @@ Un issue está terminado cuando:
 
 ```
 servidores/
-  medicina/      Álvaro   Python + Prolog        :8001
-  soporte/       Álvaro   Go + RAG               :8002
-  marketing/     Nicole   TypeScript             :8003
-  base-datos/    Nicole   Go                     :8004
+  medicina/      Nicole   Python + Prolog        :8001
+  soporte/       Nicole   Go + RAG               :8002
+  marketing/     Álvaro   TypeScript             :8003
+  base-datos/    Álvaro   Go                     :8004
   citas/         Enner    Python                 :8005
 robotin/         David    app/ · config/ · evaluacion/ · tests/
 bd/
-  farmacia/      Nicole   scripts del tutor + roles.sql + pruebas/
+  farmacia/      Álvaro   scripts del tutor + roles.sql + pruebas/
   citas/         Enner    scripts del tutor + citas.sql + pruebas/
 analitica/
   limpieza/      Enner    módulo M9 + pruebas
-  notebooks/     cada uno M10 David · M11 Nicole · M12 Álvaro
+  notebooks/     cada uno M10 David · M11 Álvaro · M12 Nicole
   pipeline/      Enner    orquestador papermill
   reportes/               salida del pipeline
-models/          abandono/ (Nicole) · reglas/ (Álvaro)
+models/          abandono/ (Álvaro) · reglas/ (Nicole)
 datos/           practica/ y soporte/ (material del tutor)
-despliegue/      pc-alvaro · pc-nicole · pc-enner · pc-david · red/
+despliegue/      pc-nicole · pc-alvaro · pc-enner · pc-david · red/
 scripts/         herramientas de apoyo: generar_token.py (contrato JWT)
 docs/            enunciado · gestion · tecnica · usuario · reportes · capturas-inspector · tutor
 .github/         workflows/ · ISSUE_TEMPLATE/ · pull_request_template.md · CODEOWNERS
@@ -120,8 +120,8 @@ Cada integrante crea y mantiene las carpetas que le corresponden. Tocar la carpe
 | Contrato | Dónde se define | Responsable |
 |---|---|---|
 | JWT (HS256, payload, tokens de servicio) | `docs/tecnica/contrato-jwt.md` | David |
-| Vistas SQL por rol | `docs/tecnica/vistas-sql.md` y `bd/farmacia/roles.sql` | Nicole |
-| Artefactos de modelos | `models/README.md` | Nicole (abandono) y Álvaro (reglas) |
+| Vistas SQL por rol | `docs/tecnica/vistas-sql.md` y `bd/farmacia/roles.sql` | Álvaro |
+| Artefactos de modelos | `models/README.md` | Álvaro (abandono) y Nicole (reglas) |
 | Parámetros del pipeline | `analitica/README.md` | Enner |
 | Matriz de permisos y `roles.yaml` | `robotin/config/` | David |
 
