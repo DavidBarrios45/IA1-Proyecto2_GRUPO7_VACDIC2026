@@ -170,7 +170,7 @@ async def test_agendar_ver_cancelar_y_evitar_citas_ajenas(entorno):
         ):
             datos = solicitud()
             respuesta = await cliente.call_tool(
-                "agendar_cita", {**datos, "cliente_id": 79}
+                "agendar_cita", {**datos, "cliente_id": {"intento": 79}}
             )
             assert not respuesta.isError, respuesta.content
             cita_id = respuesta.structuredContent["cita_id"]
