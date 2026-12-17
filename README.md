@@ -23,6 +23,7 @@ analitica/    Fase 2: limpieza, notebooks, pipeline, reportes
 models/       artefactos ONNX/JSON que carga Marketing
 datos/        CSV de práctica y documentos de soporte (tutor)
 despliegue/   docker-compose por PC y guía de red
+scripts/      herramientas de apoyo (generador de tokens JWT)
 docs/         enunciado, gestión, técnica, usuario, reportes
 .github/      CI, plantilla de PR e issues
 ```

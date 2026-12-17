@@ -82,6 +82,7 @@ analitica/
 models/          abandono/ (Nicole) · reglas/ (Álvaro)
 datos/           practica/ y soporte/ (material del tutor)
 despliegue/      pc-alvaro · pc-nicole · pc-enner · pc-david · red/
+scripts/         herramientas de apoyo: generar_token.py (contrato JWT)
 docs/            enunciado · gestion · tecnica · usuario · reportes · capturas-inspector · tutor
 .github/         workflows/ · ISSUE_TEMPLATE/ · pull_request_template.md · CODEOWNERS
 ```
