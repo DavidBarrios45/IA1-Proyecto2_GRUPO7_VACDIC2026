@@ -36,31 +36,14 @@ M9 distingue los cinco DataFrames de entrada de los de salida y genera
 `analitica.limpieza.src.limpieza`. Mantén los IDs al unir los datos y usa las
 tablas limpias para el aprendizaje. La limpieza está implementada en el PR #82.
 
-## Ejecutar el pipeline
+## Entradas y salidas del orquestador
 
-Desde la raíz con Python 3.11, instala el orquestador y el entorno de los notebooks.
+M9 consulta PostgreSQL en modo de solo lectura y produce los datos limpios
+junto con el perfil de calidad. Papermill ejecuta los tres notebooks en
+orden. Sus nombres por defecto son `10_quiebres.ipynb`, `11_abandono.ipynb`
+y `12_reglas.ipynb`. La CLI permite elegir otras rutas.
 
-```bash
-python -m pip install -r analitica/pipeline/requirements.txt
-python -m ipykernel install --user --name robotin-analitica
-python -m analitica.pipeline.ejecutar --kernel robotin-analitica \
-  --env .env --salida analitica/reportes/calificacion
-```
-
-Configura los siete parámetros en `.env` o en el entorno. Usar otra base consiste
-en cambiar `DB_URL` y la fecha de corte y elegir un directorio nuevo para la salida.
-M9 consulta PostgreSQL en modo de solo lectura y deja cinco CSV limpios y un
-reporte. Los tres notebooks corren en orden y reciben `M9_DATOS_DIR` y
-`MODELS_DIR` por el entorno. Usa esas rutas para leer la limpieza y escribir
-los artefactos durante la ejecución. Después de verificar la salida de todas
-las etapas, el pipeline publica los cuatro archivos del contrato de
-[modelos](../models/README.md) en `models/`. Para ensayos aislados,
-usa `--modelos` con un directorio aparte.
-
-Los nombres esperados en `analitica/notebooks/` son `10_quiebres.ipynb`,
-`11_abandono.ipynb` y `12_reglas.ipynb`. Pueden pasarse otras rutas con
-`--m10`, `--m11` y `--m12`. Cada notebook debe tener una única celda
-de código etiquetada `parameters` con las variables compartidas.
-`tiempos.json` registra la duración y el resultado de cada etapa. Las
-salidas son locales y pueden incluir datos de la base. Revisa su contenido
-antes de publicar reportes de calificación.
+`M9_DATOS_DIR` contiene la ruta de los CSV limpios. `MODELS_DIR` identifica
+el directorio temporal de los artefactos. Al terminar todas las etapas se
+publican los archivos definidos en el [contrato de modelos](../models/README.md).
+`tiempos.json` registra la duración y el resultado de cada etapa.

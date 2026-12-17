@@ -7,12 +7,14 @@ import re
 from datetime import date
 from pathlib import Path
 from shutil import copyfile
+from tempfile import TemporaryDirectory
 from time import perf_counter
 
 import nbformat
 import pandas as pd
 import papermill
 from dotenv import load_dotenv
+from filelock import FileLock
 from papermill.exceptions import PapermillException
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
@@ -120,6 +122,24 @@ def notebooks_validados(rutas):
             )
 
 
+def publicar_artefactos(modelos: Path, destino: Path) -> None:
+    destino.mkdir(parents=True, exist_ok=True)
+    # Un solo publicador por destino. Todas las copias se preparan antes de reemplazar.
+    with (
+        FileLock(destino / ".pipeline.lock", timeout=60),
+        TemporaryDirectory(prefix=".pipeline-", dir=destino) as temporal,
+    ):
+        preparados = Path(temporal)
+        for archivo in ARTEFACTOS:
+            objetivo = destino / archivo
+            objetivo.parent.mkdir(parents=True, exist_ok=True)
+            copia = preparados / archivo
+            copia.parent.mkdir(parents=True, exist_ok=True)
+            copyfile(modelos / archivo, copia)
+        for archivo in ARTEFACTOS:
+            (preparados / archivo).replace(destino / archivo)
+
+
 def ejecutar(args):
     url, valores = configuracion()
     rutas = {etapa: getattr(args, etapa).resolve() for etapa in ETAPAS}
@@ -168,14 +188,7 @@ def ejecutar(args):
         ]
         if faltantes:
             raise ValueError(f"Faltan artefactos: {', '.join(faltantes)}.")
-        # Publica solo después de validar la salida de todas las etapas.
-        destino = args.modelos.resolve()
-        for archivo in ARTEFACTOS:
-            objetivo = destino / archivo
-            objetivo.parent.mkdir(parents=True, exist_ok=True)
-            temporal = objetivo.with_name(f".{objetivo.name}.pipeline.tmp")
-            copyfile(modelos / archivo, temporal)
-            temporal.replace(objetivo)
+        publicar_artefactos(modelos, args.modelos.resolve())
         etapas[etapa] = {"estado": "ok", "segundos": round(perf_counter() - inicio, 3)}
     except (SQLAlchemyError, PapermillException, OSError, ValueError) as error:
         etapas[etapa] = {

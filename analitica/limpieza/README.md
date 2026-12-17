@@ -1,15 +1,11 @@
 # Limpieza de datos (M9)
 
-Desde la raíz, prepara un entorno de Python 3.11 y ejecuta:
+M9 ofrece una CLI para los cinco CSV del tutor y la API
+`limpiar_tablas(tablas)` para los notebooks. El destino recibe las tablas
+normalizadas y `calidad.json` con el perfil antes/después y los descartes
+por tabla, clave y fila de origen.
 
-```bash
-python -m pip install -r analitica/limpieza/requirements.txt
-python -m analitica.limpieza.src.limpieza datos/practica /tmp/robotin-m9
-```
-
-Cambia la ruta de entrada para otro directorio con los cinco CSV del tutor. El destino recibe los CSV limpios y `calidad.json`, con un perfil antes/después, cantidades de cambios y un listado de exclusiones por tabla, clave y posición de fila (la primera fila de datos cuenta como 1).
-
-Los notebooks también pueden importar `limpiar_tablas` de `analitica.limpieza.src.limpieza`. Recibe cinco DataFrames por nombre (`cliente`, `sucursal`, `producto`, `venta`, `detalle_venta`) y devuelve los DataFrames limpios y el reporte sin modificar las entradas.
+El módulo expone `limpiar_tablas` de `analitica.limpieza.src.limpieza`. Recibe cinco DataFrames por nombre (`cliente`, `sucursal`, `producto`, `venta`, `detalle_venta`) y devuelve los DataFrames limpios y el reporte sin modificar las entradas.
 
 - Conserva clientes anónimos y nulos opcionales. Para datos obligatorios, excluye filas irrecuperables. Reconstruye importes de venta ausentes o negativos solo con detalle completo y precio de catálogo inválido solo cuando coincide en dos o más tickets.
 - Descarta copias exactas. Consolida clientes por ID, prefiriendo la fila más completa. Deduplica ventas con cliente identificado, sucursal, fecha, total y canasta completa iguales. Conserva ventas anónimas con distinto ID y excluye claves en conflicto de las otras tablas.
