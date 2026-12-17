@@ -163,4 +163,24 @@ CREATE POLICY cita_gerente_select ON agenda.cita
     current_setting('app.rol', true) = 'gerente'
   );
 
+-- Vista acotada de disponibilidad: expone intervalos ocupados sin datos de las citas.
+CREATE OR REPLACE FUNCTION agenda.bloques_ocupados(
+  sucursal integer, desde timestamptz, hasta timestamptz
+) RETURNS TABLE (inicio timestamptz, fin timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog
+AS $$
+  SELECT c.inicio, c.fin
+  FROM agenda.cita AS c
+  WHERE c.sucursal_id = sucursal
+    AND c.estado = 'activa'
+    AND c.inicio < hasta AND c.fin > desde
+    AND (
+      current_setting('app.rol', true) IN ('cliente', 'gerente')
+      OR (current_setting('app.rol', true) = 'farmaceutico'
+          AND current_setting('app.sucursal_id', true) = sucursal::text)
+    );
+$$;
+REVOKE ALL ON FUNCTION agenda.bloques_ocupados(integer, timestamptz, timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION agenda.bloques_ocupados(integer, timestamptz, timestamptz) TO robotin_citas;
+
 COMMIT;
