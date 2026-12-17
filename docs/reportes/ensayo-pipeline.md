@@ -14,27 +14,5 @@ de archivos de prueba por etapa.
 Ambos ensayos completaron la lectura de PostgreSQL, la limpieza, la ejecución
 ordenada de los notebooks y la publicación de cuatro archivos de prueba. Los
 tiempos incluyen el arranque de los kernels. Falta medir el entrenamiento y la
-generación de artefactos con M10 de David, M11 de Nicole y M12 de Álvaro. Estos
+generación de artefactos con M10 de David, M11 de Álvaro y M12 de Nicole. Estos
 tiempos corresponden al ensayo del orquestador.
-
-## Medición con los notebooks reales
-
-Una vez integrados los tres notebooks, prepara dos archivos de configuración
-locales ignorados por Git, uno por base, con los parámetros del
-[contrato](../../analitica/README.md). Ejecuta desde la raíz y utiliza
-directorios nuevos de salida:
-
-```bash
-python -m analitica.pipeline.ejecutar --env .env.practica \
-  --kernel robotin-analitica --salida analitica/reportes/ensayo-practica \
-  --modelos /tmp/robotin-modelos-practica
-python -m analitica.pipeline.ejecutar --env .env.alterna \
-  --kernel robotin-analitica --salida analitica/reportes/ensayo-alterno \
-  --modelos /tmp/robotin-modelos-alterna
-```
-
-Verifica en cada `tiempos.json` que las etapas estén en `ok`, el total sea
-menor a 1 200 segundos y cada archivo de modelos tenga contenido. Registra el
-volumen de datos, modelo elegido, fecha de corte y cualquier fallo encontrado.
-En la base alterna comprueba que el recorte preserve suficiente historia y
-horizonte para entrenar, validar temporalmente y evaluar los tres módulos.
