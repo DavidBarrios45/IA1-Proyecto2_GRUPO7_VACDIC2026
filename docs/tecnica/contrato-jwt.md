@@ -112,14 +112,14 @@ Todos los servidores usan Streamable HTTP en el endpoint `/mcp`. **Prohibido `st
 
 | Servidor | Puerto | Responsable | PC | Lenguaje |
 |---|:-:|---|---|---|
-| Medicina | `8001` | Álvaro | pc-alvaro | Python + Prolog |
-| Soporte al cliente | `8002` | Álvaro | pc-alvaro | Go |
-| Marketing | `8003` | Nicole | pc-nicole | TypeScript |
-| Base de datos | `8004` | Nicole | pc-nicole | Go |
+| Medicina | `8001` | Nicole | pc-nicole | Python + Prolog |
+| Soporte al cliente | `8002` | Nicole | pc-nicole | Go |
+| Marketing | `8003` | Álvaro | pc-alvaro | TypeScript |
+| Base de datos | `8004` | Álvaro | pc-alvaro | Go |
 | Citas | `8005` | Enner | pc-enner | Python |
 | Robotín (interfaz) | a elección | David | pc-david | Python |
 
-PostgreSQL: la farmacia corre en la PC de Nicole y Citas en la de Enner. Los puertos del Compose del tutor son `5433` y `5434`. Hay que fijarlos antes de cerrar M1 (el plan menciona `5432` y `5433`).
+PostgreSQL: la farmacia corre en la PC de Álvaro y Citas en la de Enner. Los puertos del Compose del tutor son `5433` y `5434`. Hay que fijarlos antes de cerrar M1 (el plan menciona `5432` y `5433`).
 
 Las direcciones reales (nombre de host en la red privada) van en `robotin/config/servers.yaml`, leídas de variables de entorno. Nunca en el código.
 
@@ -200,6 +200,6 @@ Cada servidor incluye pruebas automáticas, con un cliente MCP real y sin modelo
 
 Se resuelven con el grupo antes de cerrar M1:
 
-1. **Tokens de servicio sin `sucursal_id`:** Medicina necesita consultar existencias de todas las sucursales, así que su token de servicio no lleva una sucursal. Nicole debe confirmar que el servidor de Base de datos lo acepta. El acceso real lo limita `robotin_farmaceutico` en PostgreSQL.
+1. **Tokens de servicio sin `sucursal_id`:** Medicina necesita consultar existencias de todas las sucursales, así que su token de servicio no lleva una sucursal. Álvaro debe confirmar que el servidor de Base de datos lo acepta. El acceso real lo limita `robotin_farmaceutico` en PostgreSQL.
 2. **Puertos de PostgreSQL:** fijar `5433`/`5434` (Compose del tutor) o `5432`/`5433` (plan).
 3. **Reintento tras `401` por expiración:** propuesta: Robotín renueva el token y reintenta una sola vez.

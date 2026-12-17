@@ -2,7 +2,7 @@
 
 | Carpeta | Responsable | Contenido |
 |---|---|---|
-| `farmacia/` | Nicole | Scripts del tutor (`00`–`03`, `docker-compose.yml`) + `roles.sql` (usuarios por rol, vistas, GRANT/REVOKE) y `pruebas/` de permisos |
+| `farmacia/` | Álvaro | Scripts del tutor (`00`–`03`, `docker-compose.yml`) + `roles.sql` (usuarios por rol, vistas, GRANT/REVOKE) y `pruebas/` de permisos |
 | `citas/` | Enner | Scripts del tutor + `citas.sql` (`robotin_citas`, `EXCLUDE USING gist`, RLS) y `pruebas/` |
 
 `roles.sql` y `citas.sql` deben poder aplicarse sobre la base nueva del día de la calificación sin edición manual.
