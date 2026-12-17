@@ -9,6 +9,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ResourceError, ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
+from typing_extensions import TypedDict
 
 from .agenda import Agenda
 from .autenticacion import Identidad
@@ -37,6 +38,49 @@ RECURSOS = {
 
 Sucursal = Annotated[int, Field(gt=0, le=2147483647)]
 CitaId = Annotated[int, Field(gt=0, le=9223372036854775807)]
+
+
+class Horario(TypedDict):
+    sucursal_id: int
+    sucursal: str
+    dia_semana: int
+    desde: str
+    hasta: str
+
+
+class Servicio(TypedDict):
+    servicio_id: str
+    nombre: str
+    duracion_min: int
+    plazo_cancelacion_horas: int
+    horarios: list[Horario]
+
+
+class Cita(TypedDict):
+    cita_id: int
+    cliente_id: int
+    sucursal_id: int
+    servicio_id: str
+    inicio: datetime
+    fin: datetime
+    estado: str
+    asistio: bool | None
+
+
+class Alta(TypedDict):
+    cita_id: int
+    inicio: str
+    fin: str
+
+
+class Cancelacion(TypedDict):
+    cita_id: int
+    estado: str
+
+
+class Asistencia(TypedDict):
+    cita_id: int
+    asistio: bool
 
 
 class CitasMCP(FastMCP):
@@ -108,7 +152,7 @@ def registrar_capacidades(mcp: CitasMCP, agenda: Agenda):
     )
 
     @mcp.tool(structured_output=True, annotations=lectura)
-    async def listar_servicios() -> list[dict]:
+    async def listar_servicios() -> list[Servicio]:
         """Lista los servicios, su duración y las sucursales y horarios donde se ofrecen."""
         return await run_sync(agenda.servicios, mcp.identidad)
 
@@ -129,14 +173,14 @@ def registrar_capacidades(mcp: CitasMCP, agenda: Agenda):
         sucursal: Sucursal,
         inicio: datetime,
         cliente_id: int | None = None,
-    ) -> dict:
+    ) -> Alta:
         """Reserva un horario futuro tras confirmar con el usuario. Inicio ISO en America/Guatemala si no se indica zona. Solo el farmacéutico indica el cliente_id."""
         return await run_sync(
             agenda.agendar, mcp.identidad, servicio, sucursal, inicio, cliente_id
         )
 
     @mcp.tool(structured_output=True, annotations=lectura)
-    async def mis_citas() -> list[dict]:
+    async def mis_citas() -> list[Cita]:
         """Muestra las próximas citas activas del cliente autenticado."""
         return await run_sync(agenda.mis_citas, mcp.identidad)
 
@@ -145,12 +189,12 @@ def registrar_capacidades(mcp: CitasMCP, agenda: Agenda):
         annotations=escritura,
         meta={"requiere_confirmacion": True},
     )
-    async def cancelar_cita(cita_id: CitaId) -> dict:
+    async def cancelar_cita(cita_id: CitaId) -> Cancelacion:
         """Cancela una cita visible para el usuario dentro del plazo del servicio. Pide confirmación antes de llamarla."""
         return await run_sync(agenda.cancelar, mcp.identidad, cita_id)
 
     @mcp.tool(structured_output=True, annotations=lectura)
-    async def agenda_sucursal(sucursal: Sucursal, fecha: date) -> list[dict]:
+    async def agenda_sucursal(sucursal: Sucursal, fecha: date) -> list[Cita]:
         """Consulta la agenda de una sucursal en una fecha local AAAA-MM-DD. Solo para personal autorizado."""
         return await run_sync(agenda.agenda_sucursal, mcp.identidad, sucursal, fecha)
 
@@ -159,7 +203,7 @@ def registrar_capacidades(mcp: CitasMCP, agenda: Agenda):
         annotations=escritura,
         meta={"requiere_confirmacion": True},
     )
-    async def registrar_asistencia(cita_id: CitaId, asistio: bool) -> dict:
+    async def registrar_asistencia(cita_id: CitaId, asistio: bool) -> Asistencia:
         """Registra asistencia o inasistencia de una cita de la sucursal. Pide confirmación antes de llamarla."""
         return await run_sync(
             agenda.registrar_asistencia, mcp.identidad, cita_id, asistio
