@@ -10,15 +10,17 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD en el archivo .env de esta carpeta}
       POSTGRES_DB: citas
+      ROBOTIN_CITAS_PASSWORD: ${ROBOTIN_CITAS_PASSWORD:?defina ROBOTIN_CITAS_PASSWORD en el archivo .env de esta carpeta}
     ports:
-      - "5434:5432"                        # 5434 para no chocar con un PostgreSQL instalado en 5432
+      - "127.0.0.1:5434:5432"                        # 5434 para no chocar con un PostgreSQL instalado en 5432
     volumes:
       - citas_datos:/var/lib/postgresql/data
       - ./01_esquema.sql:/docker-entrypoint-initdb.d/01_esquema.sql:ro
       - ./02_datos_ejemplo.sql:/docker-entrypoint-initdb.d/02_datos_ejemplo.sql:ro
       - ./03_verificar.sql:/docker-entrypoint-initdb.d/03_verificar.sql:ro
+      - ./citas.sql:/docker-entrypoint-initdb.d/04_citas.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d citas"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d citas"]
       interval: 5s
       retries: 10
     restart: unless-stopped

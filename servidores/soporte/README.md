@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Responsable | Álvaro (Integrante 1) |
+| Responsable | Nicole (Integrante 1) |
 | Stack | Go, SDK oficial MCP para Go, embeddings con Ollama, índice vectorial local (`chromem-go`) |
 | Puerto | `:8002/mcp` (Streamable HTTP) |
 | Roles | cliente, farmacéutico, gerente |

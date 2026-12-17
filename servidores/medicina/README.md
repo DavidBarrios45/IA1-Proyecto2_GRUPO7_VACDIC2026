@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Responsable | Álvaro (Integrante 1) |
+| Responsable | Nicole (Integrante 1) |
 | Stack | Python + SWI-Prolog (`janus`), SDK oficial MCP para Python |
 | Puerto | `:8001/mcp` (Streamable HTTP) |
 | Roles | farmacéutico, gerente |
