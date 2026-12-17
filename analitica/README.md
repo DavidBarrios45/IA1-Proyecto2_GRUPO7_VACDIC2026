@@ -35,3 +35,15 @@ M9 distingue los cinco DataFrames de entrada de los de salida y genera
 `calidad.json`. Su API es `limpiar_tablas(tablas)` en
 `analitica.limpieza.src.limpieza`. Mantén los IDs al unir los datos y usa las
 tablas limpias para el aprendizaje. La limpieza está implementada en el PR #82.
+
+## Entradas y salidas del orquestador
+
+M9 consulta PostgreSQL en modo de solo lectura y produce los datos limpios
+junto con el perfil de calidad. Papermill ejecuta los tres notebooks en
+orden. Sus nombres por defecto son `10_quiebres.ipynb`, `11_abandono.ipynb`
+y `12_reglas.ipynb`. La CLI permite elegir otras rutas.
+
+`M9_DATOS_DIR` contiene la ruta de los CSV limpios. `MODELS_DIR` identifica
+el directorio temporal de los artefactos. Al terminar todas las etapas se
+publican los archivos definidos en el [contrato de modelos](../models/README.md).
+`tiempos.json` registra la duración y el resultado de cada etapa.

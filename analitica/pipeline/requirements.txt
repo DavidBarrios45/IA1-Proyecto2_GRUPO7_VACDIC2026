@@ -1,0 +1,7 @@
+-r ../limpieza/requirements.txt
+psycopg[binary]>=3.2,<4
+SQLAlchemy>=2,<3
+papermill>=2.6,<3
+ipykernel>=6,<8
+python-dotenv>=1,<2
+filelock>=3,<4
