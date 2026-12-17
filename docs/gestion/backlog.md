@@ -37,20 +37,20 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 - **Responsable:** David · **Etiquetas:** `fase-1`, `devops` · **Milestone:** M1
 - **Historia:** Como capitán, quiero tener el repositorio configurado con accesos y ramas protegidas para que el equipo trabaje sin pushes directos.
 - **Criterios de aceptación:**
-  - [ ] Existe la rama `develop`, es la rama por defecto y sale del commit inicial de `main`.
-  - [ ] El tutor `JorgeBa3` y los 3 compañeros están como colaboradores.
-  - [ ] `main` y `develop` exigen PR y 1 aprobación de otro integrante, sin push directo.
-  - [ ] El requisito de CI en verde se activa en T1.7, cuando exista el primer workflow.
+  - [x] Existe la rama `develop`, es la rama por defecto y sale del commit inicial de `main`.
+  - [x] Los 3 compañeros son colaboradores y se envió la invitación al tutor `JorgeBa3` (su aceptación depende de él).
+  - [x] `main` y `develop` exigen PR y 1 aprobación de otro integrante, sin push directo, también para administradores.
+  - [x] La configuración queda documentada en `docs/gestion/configuracion-github.md`.
 
 ### T1.2 Crear etiquetas, milestones, tablero y backlog
 
 - **Responsable:** David · **Etiquetas:** `fase-1`, `devops`, `docs` · **Milestone:** M1
 - **Historia:** Como capitán, quiero etiquetas, milestones y un tablero kanban para que el trabajo sea visible y medible.
 - **Criterios de aceptación:**
-  - [ ] Las 15 etiquetas oficiales existen.
-  - [ ] Los milestones M1 a M7 existen con descripción y fecha.
-  - [ ] El tablero tiene las columnas `Backlog`, `Por hacer`, `En progreso`, `En revisión`, `Hecho`.
-  - [ ] Todos los issues de este documento están creados, con responsable, etiquetas y milestone.
+  - [x] Las 15 etiquetas oficiales existen.
+  - [x] Los milestones M1 a M7 existen con descripción y fecha.
+  - [x] El tablero tiene las columnas `Backlog`, `Por hacer`, `En progreso`, `En revisión`, `Hecho`, con sus automatizaciones.
+  - [x] Todos los issues de este documento están creados, con responsable, etiquetas y milestone.
 
 ### T1.3 Esqueleto del repositorio, convenciones y plantilla de PR
 
@@ -99,7 +99,7 @@ David concentra más issues porque lleva la gestión del repositorio, y varios s
 - **Criterios de aceptación:**
   - [ ] Existe `ci.yml` que corre en cada PR hacia `develop` y `main`.
   - [ ] Existen los flujos de creación de rama (`rama.yml`) y de asignación del autor del PR.
-  - [ ] El CI es requisito obligatorio de `main` y `develop` (cierra T1.1).
+  - [ ] El CI queda como check obligatorio de `main` y `develop` en la protección de ramas.
   - [ ] Hay un job vacío por servidor, listo para que cada responsable agregue sus pruebas.
 
 ### T1.8 Esqueleto del servidor de Medicina con JWT
