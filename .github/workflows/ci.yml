@@ -37,10 +37,22 @@ jobs:
   soporte:
     name: Soporte
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
-      # Nicole: reemplazar por la descarga del código (como en el job robotin) y las pruebas.
-      - run: echo "Pruebas de Soporte pendientes."
+      # El repositorio usa SHA-256. El archivo de la API preserva el commit exacto.
+      - name: Descargar el código del commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+      - name: Vet y pruebas
+        working-directory: servidores/soporte
+        run: |
+          go vet ./...
+          go test ./...
 
   marketing:
     name: Marketing
