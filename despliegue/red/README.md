@@ -74,12 +74,14 @@ Para PostgreSQL basta `comprobar <pc-alvaro>:5433` con la base levantada. Al ter
 
 ### Registro de verificación
 
-| Origen → destino | Puertos | Verificado |
-|---|---|:-:|
-| David → Nicole | 8001, 8002 | Pendiente |
-| David → Álvaro | 8003, 8004, 5433 | Pendiente |
-| David → Enner | 8005 | Pendiente |
-| Nicole → Álvaro | 8004 | Pendiente |
+Las 4 PCs están unidas a la red. El ping (`tailscale ping`) confirma que la PC responde; el puerto se comprueba aparte, porque el ping no pasa por el firewall.
+
+| Origen → destino | Ping (17/12) | Puertos | Puerto verificado |
+|---|:-:|---|:-:|
+| David → Nicole | Responde | 8001, 8002 | Sí (17/12) |
+| David → Álvaro | Responde | 8003, 8004, 5433 | Sí (17/12) |
+| David → Enner | Responde | 8005 | Sí (17/12) |
+| Nicole → Álvaro | — | 8004 | Sí (17/12) |
 
 ## 5. Reconectarse
 
