@@ -1,1 +1,6 @@
+bcrypt==5.1.0
+psycopg[binary]==3.3.10
+PyJWT==2.15.1
+python-dotenv==1.2.4
 PyYAML==6.0.5
+streamlit==1.68.0
