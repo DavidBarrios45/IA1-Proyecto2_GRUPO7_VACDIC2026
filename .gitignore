@@ -226,6 +226,8 @@ __marimo__/
 # Credenciales y secretos (NUNCA en Git)
 .env.*
 !.env.example
+bdRobotin/
+bdRobotinCali/
 *.pem
 *.key
 credentials*.json
