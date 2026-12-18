@@ -18,12 +18,21 @@ services:
       - "${FARMACIA_BIND_HOST:-127.0.0.1}:${FARMACIA_DB_PORT:-5433}:5432"
     volumes:
       - farmacia_datos:/var/lib/postgresql/data
-      - ./01_esquema.sql:/docker-entrypoint-initdb.d/01_esquema.sql:ro
-      - ./02_datos_ejemplo.sql:/docker-entrypoint-initdb.d/02_datos_ejemplo.sql:ro
-      - ./03_verificar.sql:/docker-entrypoint-initdb.d/03_verificar.sql:ro
-      - ./roles.sql:/docker-entrypoint-initdb.d/04_roles.sql:ro
+      - ./01_esquema.sql:/docker-entrypoint-initdb.d/01_esquema.sql:ro,z
+      - ./02_datos_ejemplo.sql:/docker-entrypoint-initdb.d/02_datos_ejemplo.sql:ro,z
+      - ./03_verificar.sql:/docker-entrypoint-initdb.d/03_verificar.sql:ro,z
+      - ./roles.sql:/docker-entrypoint-initdb.d/04_roles.sql:ro,z
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d farmacia"]
+      # Comprueba que finalizó la inicialización de esquema y roles, incluso
+      # si PostgreSQL reinició después de un fallo en un script de carga.
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$${POSTGRES_PASSWORD}" psql -h 127.0.0.1 -U postgres -d farmacia -Atqc
+          "SELECT to_regclass('farmacia.v_catalogo_publico') IS NOT NULL
+          AND (SELECT count(*) = 4 FROM pg_roles WHERE rolname IN
+          ('robotin_auth', 'robotin_cliente', 'robotin_farmaceutico', 'robotin_gerente'))"
+          | grep -qx t
       interval: 5s
       retries: 10
     restart: unless-stopped
