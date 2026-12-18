@@ -1,0 +1,4 @@
+# No hacen falta en la imagen (el binario se compila dentro).
+README.md
+Dockerfile
+.dockerignore
