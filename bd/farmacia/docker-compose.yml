@@ -15,7 +15,7 @@ services:
       ROBOTIN_FARMACEUTICO_PASSWORD: ${ROBOTIN_FARMACEUTICO_PASSWORD:?defina ROBOTIN_FARMACEUTICO_PASSWORD en el archivo .env de esta carpeta}
       ROBOTIN_GERENTE_PASSWORD: ${ROBOTIN_GERENTE_PASSWORD:?defina ROBOTIN_GERENTE_PASSWORD en el archivo .env de esta carpeta}
     ports:
-      - "5433:5432"                        # 5433 para no chocar con un PostgreSQL instalado en 5432
+      - "${FARMACIA_BIND_HOST:-127.0.0.1}:${FARMACIA_DB_PORT:-5433}:5432"
     volumes:
       - farmacia_datos:/var/lib/postgresql/data
       - ./01_esquema.sql:/docker-entrypoint-initdb.d/01_esquema.sql:ro
@@ -23,7 +23,7 @@ services:
       - ./03_verificar.sql:/docker-entrypoint-initdb.d/03_verificar.sql:ro
       - ./roles.sql:/docker-entrypoint-initdb.d/04_roles.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d farmacia"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d farmacia"]
       interval: 5s
       retries: 10
     restart: unless-stopped

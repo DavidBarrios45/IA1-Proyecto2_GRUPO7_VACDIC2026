@@ -1,0 +1,18 @@
+services:
+  mcp-medicina:
+    build: ../../servidores/medicina
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET}
+      ORIGINS_PERMITIDOS: ${ORIGINS_PERMITIDOS:-}
+    ports:
+      - "${MEDICINA_BIND_HOST:-127.0.0.1}:8001:8001"
+    restart: unless-stopped
+
+  mcp-soporte:
+    build: ../../servidores/soporte
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET}
+      ORIGINS_PERMITIDOS: ${ORIGINS_PERMITIDOS:-}
+    ports:
+      - "${SOPORTE_BIND_HOST:-127.0.0.1}:8002:8002"
+    restart: unless-stopped
