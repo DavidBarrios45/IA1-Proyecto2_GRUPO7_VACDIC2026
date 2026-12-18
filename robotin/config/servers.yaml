@@ -1,0 +1,19 @@
+# Los cinco servidores MCP (Streamable HTTP).
+# Las URLs salen de variables de entorno: aquí no se escribe ninguna dirección.
+# Copiar .env.example a .env y completar los nombres de host de la red del grupo.
+servidores:
+  medicina:
+    nombre: Medicina
+    url: ${MCP_MEDICINA_URL}
+  soporte:
+    nombre: Soporte al cliente
+    url: ${MCP_SOPORTE_URL}
+  marketing:
+    nombre: Marketing
+    url: ${MCP_MARKETING_URL}
+  base_datos:
+    nombre: Base de datos
+    url: ${MCP_BASE_DATOS_URL}
+  citas:
+    nombre: Citas
+    url: ${MCP_CITAS_URL}

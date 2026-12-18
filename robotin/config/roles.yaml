@@ -1,0 +1,86 @@
+# Capa 1 del control de acceso: qué tarjetas conecta Robotín y qué tools entrega
+# al modelo según el rol. No reemplaza los permisos de los servidores ni de las
+# bases de datos. Las tarjetas son las claves de servers.yaml.
+# Una tool que no está en la lista del rol nunca llega al modelo.
+
+# Modifican datos: Robotín pide confirmación antes de ejecutarlas.
+requiere_confirmacion:
+  - agendar_cita
+  - cancelar_cita
+  - registrar_asistencia
+  - reindexar_catalogo
+
+roles:
+  cliente:
+    soporte:
+      - buscar_producto
+      - consultar_precio
+      - consultar_politica
+    marketing:
+      - productos_relacionados
+    base_datos:
+      - listar_vistas
+      - describir_vista
+      - consultar
+    citas:
+      - listar_servicios
+      - consultar_disponibilidad
+      - agendar_cita
+      - mis_citas
+      - cancelar_cita
+
+  farmaceutico:
+    medicina:
+      - diagnosticar
+      - recomendar_medicamento
+      - verificar_interacciones
+      - revisar_existencias
+      - sugerir_alternativa
+    soporte:
+      - buscar_producto
+      - consultar_precio
+      - consultar_politica
+    marketing:
+      - productos_relacionados
+    base_datos:
+      - listar_vistas
+      - describir_vista
+      - consultar
+    citas:
+      - listar_servicios
+      - consultar_disponibilidad
+      - agendar_cita
+      - cancelar_cita
+      - agenda_sucursal
+      - registrar_asistencia
+
+  gerente:
+    medicina:
+      - diagnosticar
+      - recomendar_medicamento
+      - verificar_interacciones
+      - revisar_existencias
+      - sugerir_alternativa
+    soporte:
+      - buscar_producto
+      - consultar_precio
+      - consultar_politica
+      - reindexar_catalogo
+    marketing:
+      - evaluar_k
+      - segmentar_clientes
+      - describir_segmento
+      - segmento_de_cliente
+      - riesgo_abandono
+      - clientes_en_riesgo
+      - productos_relacionados
+      - proponer_campana
+    base_datos:
+      - listar_vistas
+      - describir_vista
+      - consultar
+      - explicar_consulta
+    citas:
+      - listar_servicios
+      - consultar_disponibilidad
+      - agenda_sucursal
