@@ -22,8 +22,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      # Nicole: reemplazar por la descarga del código (como en el job robotin) y las pruebas.
-      - run: echo "Pruebas de Medicina pendientes."
+      # El repositorio usa SHA-256. El archivo de la API preserva el commit exacto.
+      - name: Descargar el código del commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r servidores/medicina/requirements.txt pytest
+      - run: python -m pytest -q servidores/medicina/tests
 
   soporte:
     name: Soporte
@@ -85,7 +94,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install -r robotin/requirements.txt pytest
+      # Las pruebas del agente levantan el servidor de Citas con una agenda simulada.
+      - run: python -m pip install -r robotin/requirements.txt -r servidores/citas/requirements.txt pytest
       - name: Preparar la base descartable de la farmacia
         run: |
           psql "$ROBOTIN_TEST_DSN" -q -v ON_ERROR_STOP=1 -f bd/farmacia/01_esquema.sql

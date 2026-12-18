@@ -14,8 +14,13 @@ import pytest
 psycopg = pytest.importorskip("psycopg")
 from psycopg import sql  # noqa: E402
 from psycopg.conninfo import conninfo_to_dict  # noqa: E402
+from langchain_core.language_models.fake_chat_models import (  # noqa: E402
+    FakeMessagesListChatModel,
+)
+from langchain_core.messages import AIMessage  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
+from robotin.app import modelo  # noqa: E402
 from robotin.app.cuentas import ErrorCuentas, autenticar, dsn_desde_entorno  # noqa: E402
 
 ADMIN = os.getenv("ROBOTIN_TEST_DSN")
@@ -87,6 +92,11 @@ def test_pantalla_de_login_y_tarjetas(base, monkeypatch):
         **entorno,
         "JWT_SECRET": secrets.token_urlsafe(48),
         "LLM_PROVEEDOR": "proveedor-de-prueba",
+        # Sin URLs: la prueba no debe conectarse a las PCs del grupo.
+        **{
+            f"MCP_{s}_URL": ""
+            for s in ("MEDICINA", "SOPORTE", "MARKETING", "BASE_DATOS", "CITAS")
+        },
     }.items():
         monkeypatch.setenv(nombre, valor)
     app = AppTest.from_file(str(INTERFAZ), default_timeout=30).run()
@@ -102,3 +112,15 @@ def test_pantalla_de_login_y_tarjetas(base, monkeypatch):
     assert "Citas" in lateral and "Medicina" not in lateral
     token = app.session_state["sesion"].token()
     assert token not in lateral
+
+    class ModeloFalso(FakeMessagesListChatModel):
+        def bind_tools(self, tools, **_):
+            return self
+
+    falso = ModeloFalso(responses=[AIMessage("Respuesta de prueba.")])
+    monkeypatch.setattr(modelo, "crear_modelos", lambda: (falso, None))
+    app.chat_input[0].set_value("Hola").run()
+    assert [m.markdown[0].value for m in app.chat_message] == [
+        "Hola",
+        "Respuesta de prueba.",
+    ]
