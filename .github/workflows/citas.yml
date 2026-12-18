@@ -40,4 +40,12 @@ jobs:
         run: |
           psql "$CITAS_ADMIN_DSN" -v ON_ERROR_STOP=1 -f bd/citas/citas.sql
           psql "$CITAS_ADMIN_DSN" -v ON_ERROR_STOP=1 -f bd/citas/02_datos_ejemplo.sql
+      - name: Comprobar configuración de calendarios
+        run: |
+          export GOOGLE_CALENDAR_ID_SUCURSAL_1=calendario-prueba-1
+          export GOOGLE_CALENDAR_ID_SUCURSAL_2=calendario-prueba-2
+          psql "$CITAS_ADMIN_DSN" -v ON_ERROR_STOP=1 -f bd/citas/05_configurar_calendarios.sql
+          export GOOGLE_CALENDAR_ID_SUCURSAL_1= GOOGLE_CALENDAR_ID_SUCURSAL_2=
+          psql "$CITAS_ADMIN_DSN" -v ON_ERROR_STOP=1 -f bd/citas/05_configurar_calendarios.sql
+          test "$(psql "$CITAS_ADMIN_DSN" -Atc "SELECT count(DISTINCT sucursal_id) = 2 AND bool_and(calendario_google = 'calendario-prueba-' || sucursal_id) FROM agenda.horario_atencion WHERE sucursal_id IN (1, 2)")" = t
       - run: python -m pytest -q bd/citas/pruebas servidores/citas/tests

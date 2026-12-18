@@ -6,12 +6,15 @@ services:
       POSTGRES_DB: ${CITAS_DB_NAME:-citas}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
       ROBOTIN_CITAS_PASSWORD: ${ROBOTIN_CITAS_PASSWORD:?Defina ROBOTIN_CITAS_PASSWORD}
+      GOOGLE_CALENDAR_ID_SUCURSAL_1: ${GOOGLE_CALENDAR_ID_SUCURSAL_1:-}
+      GOOGLE_CALENDAR_ID_SUCURSAL_2: ${GOOGLE_CALENDAR_ID_SUCURSAL_2:-}
     volumes:
       - citas_datos:/var/lib/postgresql/data
       - ../../bd/citas/01_esquema.sql:/docker-entrypoint-initdb.d/01_esquema.sql:ro
       - ../../bd/citas/02_datos_ejemplo.sql:/docker-entrypoint-initdb.d/02_datos_ejemplo.sql:ro
       - ../../bd/citas/03_verificar.sql:/docker-entrypoint-initdb.d/03_verificar.sql:ro
       - ../../bd/citas/citas.sql:/docker-entrypoint-initdb.d/04_citas.sql:ro
+      - ../../bd/citas/05_configurar_calendarios.sql:/docker-entrypoint-initdb.d/05_configurar_calendarios.sql:ro
     ports:
       - "127.0.0.1:${CITAS_DB_PORT:-5434}:5432"
     healthcheck:
