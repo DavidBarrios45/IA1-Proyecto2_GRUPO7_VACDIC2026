@@ -11,3 +11,15 @@ Cada integrante levanta lo suyo con Docker Compose en su propia computadora.
 | `red/` | Guía para unir las 4 PCs (Tailscale) |
 
 Todos los servidores usan Streamable HTTP en `/mcp`. Prohibido `stdio`.
+
+Los Compose de Nicole y Álvaro publican los servidores en la interfaz elegida
+con `MEDICINA_BIND_HOST`, `SOPORTE_BIND_HOST` y `BASE_DATOS_BIND_HOST` (localhost
+por defecto). `FARMACIA_BIND_HOST` controla la interfaz de PostgreSQL que usa
+Robotín para autenticar a los usuarios. En la red del equipo estas variables
+contienen la dirección privada de la PC correspondiente.
+
+El Compose de Álvaro reutiliza el servicio y el volumen de Farmacia mediante
+`include` (Docker Compose v2.20 o posterior); la conexión interna del MCP usa
+`farmacia:5432`. En `develop` están disponibles los contenedores de los
+esqueletos de Medicina, Soporte y Base de datos. La imagen de Marketing y las
+dependencias de los servicios completos se integran con sus implementaciones.
