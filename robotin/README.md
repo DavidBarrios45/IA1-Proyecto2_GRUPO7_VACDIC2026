@@ -19,6 +19,10 @@
 
 Pruebas, desde la raíz del repositorio: `pip install -r robotin/requirements.txt pytest` y `python -m pytest -q robotin/tests`.
 
+## Agente
+
+`app/mcp_cliente.py` descubre en vivo las tools, recursos y prompts de cada servidor y aplica `roles.yaml`. `app/agente.py` conversa con el modelo que indiquen `LLM_PROVEEDOR` y `LLM_MODELO` (`ollama`, `groq`, `gemini` u `openrouter`, este último solo con modelos `:free`); con `LLM_RESPALDO_MODELO` se usa Ollama si el principal falla. Mientras no exista la confirmación del usuario, las tools que modifican datos no se ejecutan.
+
 ## Inicio de sesión
 
 `app/cuentas.py` valida usuario y contraseña (bcrypt) contra `farmacia.usuario_app` con el usuario de BD `robotin_auth`, que define `bd/farmacia/roles.sql`. `app/tokens.py` firma el JWT de la sesión y lo renueva antes de que venza.
