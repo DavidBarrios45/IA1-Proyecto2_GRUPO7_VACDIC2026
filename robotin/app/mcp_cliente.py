@@ -7,8 +7,7 @@ from dataclasses import dataclass, field
 
 import httpx
 from langchain_core.tools import BaseTool
-from langchain_mcp_adapters.sessions import create_session
-from langchain_mcp_adapters.tools import load_mcp_tools
+from langchain_mcp_adapters.client import MultiServerMCPClient
 
 from .configuracion import Configuracion, Servidor
 from .tokens import Sesion
@@ -55,7 +54,10 @@ async def _descubrir(servidor: Servidor, sesion: Sesion, tarjeta: Tarjeta) -> No
         "url": servidor.url,
         "auth": AuthSesion(sesion),
     }
-    async with create_session(conexion) as mcp:
+    cliente = MultiServerMCPClient(
+        {servidor.clave: conexion}, tool_interceptors=[_limitar_tiempo]
+    )
+    async with cliente.session(servidor.clave, auto_initialize=False) as mcp:
         capacidades = (await mcp.initialize()).capabilities
         if capacidades.resources:
             tarjeta.recursos = (await mcp.list_resources()).resources
@@ -64,12 +66,7 @@ async def _descubrir(servidor: Servidor, sesion: Sesion, tarjeta: Tarjeta) -> No
             ).resourceTemplates
         if capacidades.prompts:
             tarjeta.prompts = (await mcp.list_prompts()).prompts
-    tarjeta.tools = await load_mcp_tools(
-        None,
-        connection=conexion,
-        server_name=servidor.clave,
-        tool_interceptors=[_limitar_tiempo],
-    )
+    tarjeta.tools = await cliente.get_tools(server_name=servidor.clave)
 
 
 async def _tarjeta(servidor: Servidor, sesion: Sesion) -> Tarjeta:
