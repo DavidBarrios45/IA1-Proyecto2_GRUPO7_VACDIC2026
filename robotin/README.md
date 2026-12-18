@@ -10,3 +10,23 @@
 - `config/`: `servers.yaml` (URLs de los 5 servidores) y `roles.yaml` (tarjetas y tools por rol). Nada de esto va fijo en el código.
 - `evaluacion/`: módulo 8: 35+ preguntas de enrutamiento, 10 trampa de Soporte, 5+ accesos indebidos a citas, script y reporte.
 - `tests/`: pruebas.
+
+## Configuración de tarjetas y roles
+
+- `config/servers.yaml`: una entrada por servidor. La URL sale de las variables `MCP_*_URL` del `.env` (ver `.env.example`). Si falta una, ese servidor queda sin URL y la carga continúa.
+- `config/roles.yaml`: tarjetas y tools de cada rol, y las tools que piden confirmación.
+- `app/configuracion.py`: `cargar()` lee ambos archivos desde el entorno ya definido (no lee `.env` por sí solo).
+
+Pruebas, desde la raíz del repositorio: `pip install -r robotin/requirements.txt pytest` y `python -m pytest -q robotin/tests`.
+
+## Inicio de sesión
+
+`app/cuentas.py` valida usuario y contraseña (bcrypt) contra `farmacia.usuario_app` con el usuario de BD `robotin_auth`, que define `bd/farmacia/roles.sql`. `app/tokens.py` firma el JWT de la sesión y lo renueva antes de que venza.
+
+Con el `.env` de la raíz completo (`JWT_SECRET`, `ROBOTIN_AUTH_PASSWORD`, `FARMACIA_DB_*`, `LLM_*`):
+
+```
+streamlit run robotin/app/interfaz.py
+```
+
+`tests/test_login.py` solo corre si `ROBOTIN_TEST_DSN` apunta a una base descartable con los scripts `01` y `02` de la farmacia.
