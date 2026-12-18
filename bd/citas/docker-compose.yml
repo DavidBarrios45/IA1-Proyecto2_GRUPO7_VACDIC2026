@@ -11,6 +11,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD en el archivo .env de esta carpeta}
       POSTGRES_DB: citas
       ROBOTIN_CITAS_PASSWORD: ${ROBOTIN_CITAS_PASSWORD:?defina ROBOTIN_CITAS_PASSWORD en el archivo .env de esta carpeta}
+      GOOGLE_CALENDAR_ID_SUCURSAL_1: ${GOOGLE_CALENDAR_ID_SUCURSAL_1:-}
+      GOOGLE_CALENDAR_ID_SUCURSAL_2: ${GOOGLE_CALENDAR_ID_SUCURSAL_2:-}
     ports:
       - "127.0.0.1:5434:5432"                        # 5434 para no chocar con un PostgreSQL instalado en 5432
     volumes:
@@ -19,6 +21,7 @@ services:
       - ./02_datos_ejemplo.sql:/docker-entrypoint-initdb.d/02_datos_ejemplo.sql:ro
       - ./03_verificar.sql:/docker-entrypoint-initdb.d/03_verificar.sql:ro
       - ./citas.sql:/docker-entrypoint-initdb.d/04_citas.sql:ro
+      - ./05_configurar_calendarios.sql:/docker-entrypoint-initdb.d/05_configurar_calendarios.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d citas"]
       interval: 5s
