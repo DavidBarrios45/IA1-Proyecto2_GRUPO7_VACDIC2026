@@ -1,0 +1,91 @@
+# CI maestro. Corre en todos los PR, sin filtros por ruta, para que "CI completo"
+# pueda ser el único check obligatorio de main y develop.
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  medicina:
+    name: Medicina
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Nicole: reemplazar por la descarga del código (como en el job robotin) y las pruebas.
+      - run: echo "Pruebas de Medicina pendientes."
+
+  soporte:
+    name: Soporte
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Nicole: reemplazar por la descarga del código (como en el job robotin) y las pruebas.
+      - run: echo "Pruebas de Soporte pendientes."
+
+  marketing:
+    name: Marketing
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Álvaro: reemplazar por la descarga del código (como en el job robotin) y las pruebas.
+      - run: echo "Pruebas de Marketing pendientes."
+
+  base-datos:
+    name: Base de datos
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Álvaro: reemplazar por la descarga del código (como en el job robotin) y las pruebas.
+      - run: echo "Pruebas de Base de datos pendientes."
+
+  citas:
+    name: Citas
+    uses: ./.github/workflows/citas.yml
+
+  limpieza:
+    name: Limpieza
+    uses: ./.github/workflows/limpieza.yml
+
+  robotin:
+    name: Robotín
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # El repositorio usa SHA-256. El archivo de la API preserva el commit exacto.
+      - name: Descargar el código del commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r robotin/requirements.txt pytest
+      - run: python -m pytest -q robotin/tests
+
+  completo:
+    name: CI completo
+    if: always()
+    needs: [medicina, soporte, marketing, base-datos, citas, limpieza, robotin]
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Exigir que todos los jobs terminaran bien
+        env:
+          RESULTADOS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTADOS"
+          for resultado in $RESULTADOS; do
+            [ "$resultado" = success ] || exit 1
+          done
