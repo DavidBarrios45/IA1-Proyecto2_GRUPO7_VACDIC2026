@@ -5,15 +5,38 @@ import (
 	"encoding/json"     // para leer el cuerpo JSON de las respuestas de error
 	"net/http"          // peticiones HTTP de prueba
 	"net/http/httptest" // servidor HTTP en memoria para las pruebas
+	"strings"           // para verificar que la respuesta cita la fuente
 	"testing"           // framework de pruebas de Go
 	"time"              // expiración de los tokens
 
 	"github.com/golang-jwt/jwt/v5"               // para firmar tokens de prueba
 	"github.com/modelcontextprotocol/go-sdk/mcp" // cliente MCP real
+
+	"soporte/internal/indice" // tipos del motor RAG que devuelve el doble de prueba
 )
 
 // secretoPrueba es un secreto local, solo para las pruebas (no operativo).
 const secretoPrueba = "secreto-local-de-pruebas-no-operativo"
+
+// motorFalso es un doble del motor RAG: devuelve datos fijos sin usar Ollama ni
+// un índice en disco, para probar el servidor MCP de forma determinista.
+type motorFalso struct{}
+
+func (motorFalso) BuscarProductos(context.Context, string, int) ([]indice.Resultado, error) {
+	return []indice.Resultado{{Texto: "producto de prueba", Fuente: "catalogo.csv, fila 2", Similitud: 0.9}}, nil
+}
+func (motorFalso) BuscarPolitica(context.Context, string, int) ([]indice.Resultado, error) {
+	return []indice.Resultado{{Texto: "sección de prueba", Fuente: "02_devoluciones.md, sección «Devoluciones»", Similitud: 0.8}}, nil
+}
+func (motorFalso) Precio(string, string) ([]indice.Producto, error) { return nil, nil }
+func (motorFalso) Reindexar(context.Context, string) (indice.Reporte, error) {
+	return indice.Reporte{Documentos: 1, Fragmentos: 1}, nil
+}
+func (motorFalso) Estado() (indice.Estado, error)          { return indice.Estado{}, nil }
+func (motorFalso) Documentos() ([]indice.Documento, error) { return nil, nil }
+func (motorFalso) Documento(string) (indice.Documento, bool, error) {
+	return indice.Documento{}, false, nil
+}
 
 // firmar crea un token de prueba con el método y los claims indicados.
 func firmar(t *testing.T, secreto string, metodo jwt.SigningMethod, claims jwt.MapClaims) string {
@@ -40,7 +63,7 @@ func clienteValido() jwt.MapClaims {
 // servidorPrueba levanta la app en un servidor HTTP en memoria, montada en /mcp.
 func servidorPrueba(t *testing.T, origenes map[string]bool) *httptest.Server {
 	t.Helper()
-	app, err := CrearApp(secretoPrueba, origenes)
+	app, err := CrearApp(secretoPrueba, origenes, motorFalso{})
 	if err != nil {
 		t.Fatalf("CrearApp: %v", err)
 	}
@@ -149,6 +172,52 @@ func TestOrigen(t *testing.T) {
 	}
 }
 
+// conectar abre una sesión MCP contra el servidor de prueba con el token dado.
+func conectar(t *testing.T, url, token string) *mcp.ClientSession {
+	t.Helper()
+	httpCliente := &http.Client{Transport: conAutorizacion{token: token, base: http.DefaultTransport}}
+	transporte := &mcp.StreamableClientTransport{Endpoint: url + "/mcp", HTTPClient: httpCliente, DisableStandaloneSSE: true}
+	cliente := mcp.NewClient(&mcp.Implementation{Name: "prueba", Version: "0.1.0"}, nil)
+	sesion, err := cliente.Connect(context.Background(), transporte, nil)
+	if err != nil {
+		t.Fatalf("conectar: %v", err)
+	}
+	return sesion
+}
+
+// TestReindexarSoloGerente verifica que reindexar_catalogo (modifica datos) solo
+// la permite el rol gerente. Comprueba que la identidad del JWT llega al handler.
+func TestReindexarSoloGerente(t *testing.T) {
+	servidorHTTP := servidorPrueba(t, nil)
+	defer servidorHTTP.Close()
+	ctx := context.Background()
+
+	// Un cliente no puede reindexar: la tool responde con error.
+	tokenCliente := firmar(t, secretoPrueba, jwt.SigningMethodHS256, clienteValido())
+	sesCliente := conectar(t, servidorHTTP.URL, tokenCliente)
+	defer sesCliente.Close()
+	resCliente, err := sesCliente.CallTool(ctx, &mcp.CallToolParams{Name: "reindexar_catalogo"})
+	if err != nil {
+		t.Fatalf("call tool (cliente): %v", err)
+	}
+	if !resCliente.IsError {
+		t.Fatal("un cliente no debería poder reindexar, pero la tool no devolvió error")
+	}
+
+	// Un gerente sí puede: la tool responde sin error.
+	gerente := jwt.MapClaims{"rol": "gerente", "user_id": "g1", "cliente_id": nil, "sucursal_id": nil}
+	tokenGerente := firmar(t, secretoPrueba, jwt.SigningMethodHS256, gerente)
+	sesGerente := conectar(t, servidorHTTP.URL, tokenGerente)
+	defer sesGerente.Close()
+	resGerente, err := sesGerente.CallTool(ctx, &mcp.CallToolParams{Name: "reindexar_catalogo"})
+	if err != nil {
+		t.Fatalf("call tool (gerente): %v", err)
+	}
+	if resGerente.IsError {
+		t.Fatalf("un gerente debería poder reindexar, pero la tool devolvió error: %+v", resGerente.Content)
+	}
+}
+
 // conAutorizacion agrega el encabezado Authorization a cada petición del cliente de prueba.
 type conAutorizacion struct {
 	token string
@@ -161,7 +230,8 @@ func (c conAutorizacion) RoundTrip(r *http.Request) (*http.Response, error) {
 	return c.base.RoundTrip(r)
 }
 
-// TestConexionMCP verifica que un token válido conecta y lista la tool estado_soporte.
+// TestConexionMCP verifica que un token válido conecta, lista las 4 tools reales
+// y que una llamada a consultar_politica responde con su fuente citada.
 func TestConexionMCP(t *testing.T) {
 	servidorHTTP := servidorPrueba(t, nil)
 	defer servidorHTTP.Close()
@@ -187,13 +257,26 @@ func TestConexionMCP(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list tools: %v", err)
 	}
-	if len(tools.Tools) != 1 || tools.Tools[0].Name != "estado_soporte" {
-		t.Fatalf("tools = %+v", tools.Tools)
+	esperadas := map[string]bool{"buscar_producto": true, "consultar_precio": true, "consultar_politica": true, "reindexar_catalogo": true}
+	if len(tools.Tools) != len(esperadas) {
+		t.Fatalf("tools = %d, se esperaban %d: %+v", len(tools.Tools), len(esperadas), tools.Tools)
+	}
+	for _, tl := range tools.Tools {
+		if !esperadas[tl.Name] {
+			t.Fatalf("tool inesperada: %q", tl.Name)
+		}
 	}
 
-	res, err := sesion.CallTool(ctx, &mcp.CallToolParams{Name: "estado_soporte"})
+	// Llama a consultar_politica: el motor falso devuelve un resultado con fuente.
+	res, err := sesion.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "consultar_politica",
+		Arguments: map[string]any{"pregunta": "¿cómo son las devoluciones?"},
+	})
 	if err != nil {
 		t.Fatalf("call tool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("consultar_politica devolvió error: %+v", res.Content)
 	}
 	texto := ""
 	if len(res.Content) > 0 {
@@ -201,7 +284,7 @@ func TestConexionMCP(t *testing.T) {
 			texto = tc.Text
 		}
 	}
-	if texto != "Soporte disponible" {
-		t.Fatalf("texto = %q, se esperaba 'Soporte disponible'", texto)
+	if !strings.Contains(texto, "02_devoluciones.md") {
+		t.Fatalf("texto = %q, se esperaba que citara la fuente 02_devoluciones.md", texto)
 	}
 }

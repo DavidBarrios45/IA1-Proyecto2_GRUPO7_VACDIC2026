@@ -16,20 +16,62 @@
 ## Estructura
 
 ```
-cmd/soporte/           main.go: arranca el servidor en :8002/mcp
-internal/autenticacion/ middleware que valida el JWT (401/403) del contrato
-internal/servidor/     arma el servidor MCP y registra las capacidades
+cmd/soporte/            main.go: arranca el servidor en :8002/mcp
+cmd/reindexar/          comando de línea para reconstruir el índice
+internal/autenticacion/ middleware que valida el JWT (401/403) y publica la identidad
+internal/indice/        motor RAG: fragmentación, embeddings y búsqueda
+internal/servidor/      arma el servidor MCP y registra las capacidades
+  servidor.go             CrearApp/DesdeEntorno (transporte y cableado del motor)
+  motor.go                interfaz Motor (inyectable) y su implementación real
+  herramientas.go         las 4 tools
+  recursos.go             los 3 resources
+  prompts.go              los 2 prompts
 ```
 
 ## Estado
 
 - **Esqueleto (T1.9):** servidor MCP en Go por Streamable HTTP con autenticación JWT
-  (contrato en `docs/tecnica/contrato-jwt.md`) y la tool de prueba `estado_soporte`.
+  (contrato en `docs/tecnica/contrato-jwt.md`).
 - **Indexación RAG (T2.2, #16):** motor que fragmenta `datos/soporte/`, calcula
   embeddings con Ollama y los guarda en un índice vectorial local (`chromem-go`),
   con un comando para reindexar. Vive en `internal/indice/` y `cmd/reindexar/`.
-- **Pendiente (otros issues):** las 4 tools, los 3 resources y los 2 prompts del
-  enunciado (módulo 3) que consultan este índice.
+- **Tools, resources y prompts (T3.4, #28):** las 4 tools, los 3 resources y los 2
+  prompts del enunciado (módulo 3) que consultan este índice. Ver abajo.
+
+## Capacidades MCP (tools, resources, prompts)
+
+Todas las respuestas **citan su fuente** (documento y fila o sección) y aplican el
+**umbral de similitud**: si nada lo supera, responden «no lo sé» (`encontrado = falso`)
+en vez de inventar.
+
+**Tools (4):**
+
+| Tool | Qué hace | Notas |
+|---|---|---|
+| `buscar_producto(consulta, k=5)` | Busca productos del catálogo por significado. | Solo lectura; devuelve cada coincidencia con su fuente y similitud. |
+| `consultar_precio(producto, presentacion?)` | Precio **exacto** de un producto (y presentación). | Lee el catálogo fila por fila; nunca aproxima. Si no existe → `encontrado = falso`. |
+| `consultar_politica(pregunta, k=3)` | Responde sobre políticas (devoluciones, horarios, pagos, recetas, entregas, lealtad). | Solo lectura; cita documento y sección. |
+| `reindexar_catalogo(ruta?)` | Reconstruye el índice. | **Modifica datos: solo el rol gerente.** El rol sale del JWT, no del modelo. También por CLI (`cmd/reindexar`). |
+
+**Resources (3):**
+
+| Resource | Contenido |
+|---|---|
+| `soporte://indice` | Estado del índice (fecha, documentos, fragmentos, modelo, tamaño, umbral). |
+| `soporte://documentos` | Lista de los documentos fuente con su tipo. |
+| `soporte://documentos/{id}` | Contenido completo de un documento (id = nombre de archivo). |
+
+**Prompts (2):**
+
+| Prompt | Argumentos |
+|---|---|
+| `atencion_cliente` | `pregunta` — guía para responder citando fuente y sin inventar. |
+| `comparar_productos` | `producto_a`, `producto_b` — guía para compararlos con sus precios exactos. |
+
+La identidad (rol) de cada llamada la publica el middleware de autenticación en el
+contexto de la petición; `reindexar_catalogo` la lee de ahí para su control de acceso.
+El motor RAG se inyecta a través de la interfaz `Motor` (ver `internal/servidor/motor.go`),
+de modo que las pruebas usan un doble determinista sin Ollama.
 
 ## Motor RAG (indexación)
 
@@ -101,7 +143,7 @@ go run ./cmd/soporte        # levanta :8002/mcp
 ```bash
 cd servidores/soporte
 go vet ./...
-go test ./...               # 401/403, conexión MCP real e indexación RAG
+go test ./...               # 401/403, conexión MCP real, reindexar solo gerente e indexación RAG
 # Las pruebas del índice usan un embebedor falso determinista: no necesitan Ollama (ni el CI).
 
 # Token válido para MCP Inspector (cualquiera de los tres roles)
