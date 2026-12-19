@@ -1,7 +1,6 @@
 :- encoding(utf8).
 % =============================================================================
-%  Servidor de Medicina - Proyecto 2 Robotin (GRUPO7) - Integrante 1
-%  Pruebas plunit del motor de consulta en vivo (tarea T2.1, criterio 4).
+%  Pruebas plunit del motor de consulta en vivo 
 %
 %  Cada prueba arma una CONSULTA como la que enviaria la tool MCP, llama al
 %  motor (evaluar_consulta/2) y verifica el resultado. No hay pacientes quemados.
