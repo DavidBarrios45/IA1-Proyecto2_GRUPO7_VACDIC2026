@@ -2,6 +2,7 @@
 package autenticacion
 
 import (
+	"context"       // para pasar la identidad al handler MCP
 	"encoding/json" // para escribir las respuestas de error en JSON
 	"errors"        // para comparar con errores concretos (p. ej. token expirado)
 	"net/http"      // middleware HTTP estándar
@@ -22,6 +23,22 @@ type Claims struct {
 	SucursalID           *int64 `json:"sucursal_id"`        // entero o null
 	Servicio             string `json:"servicio,omitempty"` // solo en tokens de servicio
 	jwt.RegisteredClaims        // aporta el campo exp (expiración)
+}
+
+// claveContexto es la clave privada bajo la que viaja la identidad ya validada.
+// Es un tipo propio (no un string) para que nadie más pueda colisionar con ella.
+type claveContexto struct{}
+
+// ConIdentidad guarda los claims validados en el contexto de la petición.
+func ConIdentidad(ctx context.Context, c *Claims) context.Context {
+	return context.WithValue(ctx, claveContexto{}, c)
+}
+
+// Identidad recupera los claims validados desde el contexto (los pone el middleware).
+// El segundo valor es falso si la petición no pasó por la autenticación.
+func Identidad(ctx context.Context) (*Claims, bool) {
+	c, ok := ctx.Value(claveContexto{}).(*Claims)
+	return c, ok
 }
 
 // Middleware envuelve al handler MCP y aplica el contrato JWT antes de dejar pasar.
@@ -77,7 +94,9 @@ func (m *Middleware) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		escribirError(w, http.StatusForbidden, "rol_no_permitido")
 		return
 	}
-	// Identidad válida: se deja pasar al handler MCP (el esqueleto aún no usa la identidad).
+	// Identidad válida: se adjunta al contexto para que las tools la lean (p. ej.
+	// reindexar_catalogo solo la permite el rol gerente) y se deja pasar al handler.
+	r = r.WithContext(ConIdentidad(r.Context(), claims))
 	m.siguiente.ServeHTTP(w, r)
 }
 
