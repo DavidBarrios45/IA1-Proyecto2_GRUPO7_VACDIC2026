@@ -51,15 +51,21 @@ type Reporte struct {
 }
 
 // Reindexar reconstruye el índice desde cero con los datos de cfg.RutaDatos.
+func (i *Indice) Reindexar(ctx context.Context) (Reporte, error) {
+	return i.ReindexarDesde(ctx, i.cfg.RutaDatos)
+}
+
+// ReindexarDesde reconstruye el índice leyendo los datos de rutaDatos (que puede
+// ser distinta de la configurada, para la tool reindexar_catalogo(ruta?)).
 // Borra el índice anterior primero, de modo que un catálogo nuevo no deje residuos
 // del anterior (clave para la calificación en vivo con datos nuevos).
-func (i *Indice) Reindexar(ctx context.Context) (Reporte, error) {
-	fragmentos, documentos, err := fragmentarDirectorio(i.cfg.RutaDatos, i.cfg.TamanoFragmento)
+func (i *Indice) ReindexarDesde(ctx context.Context, rutaDatos string) (Reporte, error) {
+	fragmentos, documentos, err := fragmentarDirectorio(rutaDatos, i.cfg.TamanoFragmento)
 	if err != nil {
 		return Reporte{}, err
 	}
 	if len(fragmentos) == 0 {
-		return Reporte{}, fmt.Errorf("no se hallaron fragmentos en %q", i.cfg.RutaDatos)
+		return Reporte{}, fmt.Errorf("no se hallaron fragmentos en %q", rutaDatos)
 	}
 
 	// Índice limpio: borra la colección anterior y la vuelve a crear vacía.
