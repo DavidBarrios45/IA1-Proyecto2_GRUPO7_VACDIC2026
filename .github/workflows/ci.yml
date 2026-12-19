@@ -20,7 +20,7 @@ jobs:
   medicina:
     name: Medicina
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 6
     steps:
       # El repositorio usa SHA-256. El archivo de la API preserva el commit exacto.
       - name: Descargar el código del commit
@@ -28,10 +28,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
         run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
+      - name: Instalar SWI-Prolog
+        run: sudo apt-get update && sudo apt-get install -y swi-prolog
+      # Pruebas de la lógica en Prolog (plunit). Sale 0 si pasan, 1 si falla alguna.
+      - name: Pruebas de Prolog (plunit)
+        run: swipl -g 'catch((run_tests -> T=0 ; T=1), _, T=2), halt(T)' servidores/medicina/prolog/pruebas/motor_test.pl
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: python -m pip install -r servidores/medicina/requirements.txt pytest
+      # El test del puente janus se omite solo si janus_swi no está en el runner.
       - run: python -m pytest -q servidores/medicina/tests
 
   soporte:
@@ -78,20 +84,7 @@ jobs:
 
   base-datos:
     name: Base de datos
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Descargar el código del commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: servidores/base-datos/go.mod
-      - name: Ejecutar pruebas de Base de datos
-        working-directory: servidores/base-datos
-        run: go test -v -race ./...
+    uses: ./.github/workflows/base-datos.yml
 
   citas:
     name: Citas

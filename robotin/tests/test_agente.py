@@ -4,14 +4,16 @@ La agenda es simulada (sin PostgreSQL ni Google) y el modelo es falso.
 """
 
 import asyncio
+import json
 import socket
 import threading
 import time
+from dataclasses import replace
 
 import pytest
 import uvicorn
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from robotin.app import agente, mcp_cliente
 from robotin.app.configuracion import Configuracion, Servidor, cargar
@@ -41,8 +43,9 @@ class AgendaSimulada:
             }
         ]
 
-    def agendar(self, *_):
+    def agendar(self, identidad, servicio, sucursal, inicio, cliente_id):
         self.altas += 1
+        return {"cita_id": 7, "inicio": inicio.isoformat(), "fin": inicio.isoformat()}
 
 
 class ModeloFalso(FakeMessagesListChatModel):
@@ -53,6 +56,18 @@ class ModeloFalso(FakeMessagesListChatModel):
 class ModeloRoto(ModeloFalso):
     def _generate(self, *args, **kwargs):
         raise ConnectionError("sin internet")
+
+
+class ModeloQueSeCae(ModeloFalso):
+    """Responde las veces previstas y después falla."""
+
+    llamadas: int = 0
+
+    def _generate(self, *args, **kwargs):
+        self.llamadas += 1
+        if self.llamadas > len(self.responses):
+            raise ConnectionError("sin internet")
+        return super()._generate(*args, **kwargs)
 
 
 def puerto_libre() -> int:
@@ -85,9 +100,7 @@ def citas():
 
 def config_con(url_citas: str, **otras) -> Configuracion:
     base = cargar(entorno={"MCP_CITAS_URL": url_citas})
-    return Configuracion(
-        {**base.servidores, **otras}, base.roles, base.requiere_confirmacion
-    )
+    return replace(base, servidores={**base.servidores, **otras})
 
 
 def tarjetas_de(config, usuario=CLIENTE):
@@ -107,11 +120,7 @@ def test_descubre_solo_lo_permitido_al_rol(citas, usuario):
 
 def test_roles_yaml_recorta_aunque_el_servidor_ofrezca_mas(citas):
     base = config_con(citas[1])
-    config = Configuracion(
-        base.servidores,
-        {"cliente": {"citas": frozenset({"listar_servicios"})}},
-        base.requiere_confirmacion,
-    )
+    config = replace(base, roles={"cliente": {"citas": frozenset({"listar_servicios"})}})
     assert [t.name for t in tarjetas_de(config)["citas"].tools] == ["listar_servicios"]
 
 
@@ -126,66 +135,169 @@ def test_un_servidor_caido_no_detiene_a_los_demas(citas):
 def test_prefija_los_nombres_repetidos(citas):
     base = config_con(citas[1], soporte=Servidor("soporte", "Copia", citas[1]))
     iguales = frozenset({"listar_servicios"})
-    config = Configuracion(
-        base.servidores,
-        {"cliente": {"citas": iguales, "soporte": iguales}},
-        base.requiere_confirmacion,
-    )
+    config = replace(base, roles={"cliente": {"citas": iguales, "soporte": iguales}})
     nombres = {t.name for tj in tarjetas_de(config).values() for t in tj.tools}
     assert nombres == {"citas_listar_servicios", "soporte_listar_servicios"}
 
 
-def conversar(citas, respuestas, usuario=CLIENTE, modelo=None, respaldo=None):
-    sesion = Sesion(usuario, SECRETO)
+@pytest.fixture(autouse=True)
+def bitacora_temporal(tmp_path, monkeypatch):
+    archivo = tmp_path / "bitacora.log"
+    monkeypatch.setenv("BITACORA_ARCHIVO", str(archivo))
+    return archivo
 
-    async def correr():
-        tarjetas = await mcp_cliente.descubrir(config_con(citas[1]), sesion)
-        robot = agente.crear_agente(
-            modelo or ModeloFalso(responses=respuestas), usuario, tarjetas, respaldo
-        )
-        return await agente.responder(robot, [], "¿Qué servicios hay?")
 
-    return sesion, asyncio.run(correr())
+def eventos(archivo):
+    return [json.loads(linea) for linea in archivo.read_text("utf-8").splitlines()]
 
 
 def llamada(nombre, argumentos):
     return AIMessage("", tool_calls=[{"name": nombre, "args": argumentos, "id": "1"}])
 
 
-def test_el_agente_ejecuta_la_tool_con_la_identidad_del_token(citas):
-    sesion, (respuesta, historial) = conversar(
+ALTA = {"servicio": "prueba", "sucursal": 1, "inicio": "2030-01-01T10:00:00"}
+
+
+def conversar(citas, respuestas, usuario=CLIENTE, modelo=None, respaldo=None, decision=None):
+    """Hace una pregunta y, si el agente se detiene, aplica la decisión."""
+    sesion = Sesion(usuario, SECRETO)
+    modelo = modelo or ModeloFalso(responses=respuestas)
+
+    async def correr():
+        tarjetas = await mcp_cliente.descubrir(config_con(citas[1]), sesion)
+        turno = agente.Turno([], [HumanMessage("¿Qué servicios hay?")])
+        robot = agente.crear_agente(modelo, usuario, tarjetas, turno, respaldo)
+        await agente.preguntar(robot, usuario, tarjetas, turno)
+        if decision is not None:
+            assert turno.pendientes
+            # Como en la interfaz: otro agente retoma el turno guardado.
+            robot = agente.crear_agente(modelo, usuario, tarjetas, turno, respaldo)
+            await agente.resolver(robot, usuario, tarjetas, turno, decision)
+        return turno
+
+    return sesion, asyncio.run(correr())
+
+
+def resultado_de(turno):
+    return next(m for m in turno.historial if isinstance(m, ToolMessage))
+
+
+def test_el_agente_ejecuta_la_tool_con_la_identidad_del_token(citas, bitacora_temporal):
+    sesion, turno = conversar(
         citas, [llamada("listar_servicios", {}), AIMessage("Hay un servicio.")]
     )
-    assert respuesta == "Hay un servicio."
-    resultado = next(m for m in historial if isinstance(m, ToolMessage))
-    assert "Servicio de prueba" in resultado.text
+    assert turno.respuesta == "Hay un servicio."
+    assert "Servicio de prueba" in resultado_de(turno).text
     assert citas[0].identidades[-1].cliente_id == CLIENTE.cliente_id
-    assert sesion.token() not in str(historial)
+    assert sesion.token() not in str(turno.historial)
+
+    (traza,) = turno.trazas
+    assert (traza.tarjeta, traza.nombre, traza.estado) == ("Citas", "listar_servicios", "ok")
+    assert "Servicio de prueba" in traza.respuesta and traza.segundos > 0
+    registro = eventos(bitacora_temporal)
+    assert [e["evento"] for e in registro] == ["mensaje", "herramienta", "respuesta"]
+    assert all(e["rol"] == "cliente" and e["fecha"] for e in registro)
+    assert sesion.token() not in bitacora_temporal.read_text("utf-8")
 
 
-def test_no_modifica_datos_sin_confirmacion(citas):
-    argumentos = {"servicio": "prueba", "sucursal": 1, "inicio": "2030-01-01T10:00:00"}
-    _, (_, historial) = conversar(
-        citas, [llamada("agendar_cita", argumentos), AIMessage("No se agendó.")]
+def test_una_tool_que_modifica_datos_se_detiene_a_confirmar(citas):
+    altas = citas[0].altas
+    _, turno = conversar(citas, [llamada("agendar_cita", {**ALTA, "cliente_id": 999})])
+    (accion,) = turno.pendientes
+    assert (accion.tarjeta, accion.nombre, accion.argumentos) == ("Citas", "agendar_cita", ALTA)
+    assert citas[0].altas == altas and turno.historial == [] and turno.trazas == []
+
+
+@pytest.mark.parametrize("aprobado", [True, False], ids=["confirma", "cancela"])
+def test_la_decision_del_usuario_manda(citas, bitacora_temporal, aprobado):
+    altas = citas[0].altas
+    _, turno = conversar(
+        citas, [llamada("agendar_cita", ALTA), AIMessage("Listo.")], decision=aprobado
     )
-    resultado = next(m for m in historial if isinstance(m, ToolMessage))
-    assert resultado.text == mcp_cliente.SIN_CONFIRMACION
-    assert citas[0].altas == 0
+    assert citas[0].altas == altas + aprobado
+    assert turno.respuesta == "Listo." and not turno.pendientes
+    assert [t.estado for t in turno.trazas] == ["ok" if aprobado else "cancelada"]
+    if not aprobado:
+        assert agente.RECHAZO in resultado_de(turno).text
+    confirmacion = next(e for e in eventos(bitacora_temporal) if e["evento"] == "confirmacion")
+    assert confirmacion["aprobada"] is aprobado
 
 
-def test_fallo_del_modelo_no_rompe_la_conversacion(citas):
-    _, (respuesta, historial) = conversar(citas, [], modelo=ModeloRoto(responses=[]))
-    assert respuesta == agente.FALLO and historial == []
+def test_si_el_modelo_falla_tras_escribir_lo_informa(citas):
+    modelo = ModeloQueSeCae(responses=[llamada("agendar_cita", ALTA)])
+    _, turno = conversar(citas, [], modelo=modelo, decision=True)
+    assert "agendar_cita" in turno.respuesta and "cita_id" in turno.respuesta
+    assert turno.historial[-1].text == turno.respuesta
+
+
+def test_una_tool_caida_no_tumba_la_respuesta(citas, monkeypatch):
+    async def caida(solicitud, siguiente):
+        raise TimeoutError
+
+    monkeypatch.setattr(mcp_cliente, "_limitar_tiempo", caida)
+    _, turno = conversar(
+        citas, [llamada("listar_servicios", {}), AIMessage("No pude consultarlo.")]
+    )
+    assert turno.respuesta == "No pude consultarlo."
+    assert resultado_de(turno).text == agente.FALLO_TOOL
+    assert [t.estado for t in turno.trazas] == ["error"]
+
+
+def test_argumentos_invalidos_quedan_como_error(citas):
+    _, turno = conversar(
+        citas,
+        [llamada("consultar_disponibilidad", {"servicio": "prueba"}), AIMessage("Faltan datos.")],
+    )
+    assert turno.respuesta == "Faltan datos."
+    assert [t.estado for t in turno.trazas] == ["error"]
+
+
+def test_fallo_del_modelo_no_rompe_la_conversacion(citas, bitacora_temporal):
+    _, turno = conversar(citas, [], modelo=ModeloRoto(responses=[]))
+    assert turno.respuesta == agente.FALLO and turno.historial == []
+    assert eventos(bitacora_temporal)[-1]["error"] == "ConnectionError"
 
 
 def test_usa_el_respaldo_si_falla_el_principal(citas):
-    _, (respuesta, _) = conversar(
+    _, turno = conversar(
         citas,
         [],
         modelo=ModeloRoto(responses=[]),
         respaldo=ModeloFalso(responses=[AIMessage("Respondo sin internet.")]),
     )
-    assert respuesta == "Respondo sin internet."
+    assert turno.respuesta == "Respondo sin internet."
+
+
+@pytest.mark.parametrize("usuario", [CLIENTE, GERENTE], ids=lambda u: u.rol)
+def test_lee_recursos_y_prompts_con_el_token(citas, usuario):
+    sesion = Sesion(usuario, SECRETO)
+    servidor = config_con(citas[1]).servidores["citas"]
+    texto = asyncio.run(mcp_cliente.leer_recurso(servidor, sesion, "citas://servicios"))
+    assert "Servicio de prueba" in texto
+    assert citas[0].identidades[-1].rol == usuario.rol
+    nombre, argumentos = (
+        ("agendar_guiado", {"servicio": "prueba"})
+        if usuario is CLIENTE
+        else ("resumen_agenda", {"sucursal": "1", "fecha": "2030-01-01"})
+    )
+    mensajes = asyncio.run(mcp_cliente.obtener_prompt(servidor, sesion, nombre, argumentos))
+    assert mensajes and all(m.type == "human" for m in mensajes)
+
+
+def test_roles_yaml_recorta_recursos_y_prompts(citas):
+    base = config_con(citas[1])
+    config = replace(base, recursos={"cliente": {"citas": frozenset({"citas://servicios"})}}, prompts={})
+    tarjeta = tarjetas_de(config)["citas"]
+    assert [str(r.uri) for r in tarjeta.recursos] == ["citas://servicios"]
+    assert tarjeta.prompts == []
+
+
+def test_completa_las_plantillas():
+    uri = mcp_cliente.completar(
+        "citas://agenda/{sucursal}/{fecha}", {"sucursal": " 1 ", "fecha": "2030-01-01"}
+    )
+    assert uri == "citas://agenda/1/2030-01-01"
+    assert mcp_cliente.completar("x://{id}", {"id": "a/b"}) == "x://a%2Fb"
 
 
 def test_el_modelo_sale_de_la_configuracion():
