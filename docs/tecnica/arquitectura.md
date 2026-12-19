@@ -46,9 +46,11 @@ segundos, se marca como no disponible y las demás siguen operativas.
 El agente usa LangChain y LangGraph, con un máximo de ocho llamadas al modelo
 por pregunta. El proveedor se elige con `LLM_PROVEEDOR` y `LLM_MODELO` y puede
 tener Ollama como respaldo (`LLM_RESPALDO_MODELO`). El código admite Ollama,
-Groq, Gemini y OpenRouter con modelos `:free`. En la versión integrada del
-agente (T2.9), las herramientas de escritura se bloquean hasta que se
-implemente el flujo de confirmación de T2.10 (#24).
+Groq, Gemini y OpenRouter con modelos `:free`. Antes de ejecutar una
+herramienta que modifica datos, el agente se detiene y Robotín pide la
+confirmación del usuario. Cada llamada queda en el panel de trazas y en la
+bitácora, y los recursos y prompts también se filtran por rol con
+`roles.yaml`.
 
 El servidor de Base de datos abre un pool PostgreSQL separado por rol. Los
 permisos efectivos, incluyendo los tokens de servicio de Medicina y Marketing,
@@ -83,7 +85,7 @@ sequenceDiagram
     R-->>U: Respuesta en español
 ```
 
-## Secuencia de una reserva (flujo previsto tras T2.10)
+## Secuencia de una reserva
 
 ```mermaid
 sequenceDiagram
@@ -177,6 +179,6 @@ Marketing consume los [artefactos de abandono y reglas](../../models/README.md).
 - Álvaro aporta los esquemas funcionales de Base de datos y Marketing, las
   decisiones de K-means y el reporte de abandono (#61). El contrato de
   permisos y vistas de Farmacia ya está integrado.
-- David aporta la secuencia final de Robotín con confirmación, trazas y
-  prompts, y los reportes de pronóstico y evaluación (#65 y #66). Los
-  contratos `roles.yaml`, `servers.yaml` y el descubrimiento están integrados.
+- David aporta la secuencia final de Robotín con los cinco servidores y los
+  reportes de pronóstico y evaluación (#65 y #66). Los contratos
+  `roles.yaml`, `servers.yaml` y el descubrimiento están integrados.
