@@ -6,7 +6,7 @@
 | Stack | Python, LangChain/LangGraph, `langchain-mcp-adapters`, Streamlit o Gradio |
 | Corre en | PC de David, junto con Ollama (respaldo) |
 
-- `app/`: interfaz, login (`robotin_auth` + bcrypt), firma del JWT, agente, panel de trazas y bitácora.
+- `app/`: interfaz y paneles, login (`robotin_auth` + bcrypt), firma del JWT, agente, trazas y bitácora.
 - `config/`: `servers.yaml` (URLs de los 5 servidores) y `roles.yaml` (tarjetas y tools por rol). Nada de esto va fijo en el código.
 - `evaluacion/`: módulo 8: 35+ preguntas de enrutamiento, 10 trampa de Soporte, 5+ accesos indebidos a citas, script y reporte.
 - `tests/`: pruebas.
@@ -14,14 +14,22 @@
 ## Configuración de tarjetas y roles
 
 - `config/servers.yaml`: una entrada por servidor. La URL sale de las variables `MCP_*_URL` del `.env` (ver `.env.example`). Si falta una, ese servidor queda sin URL y la carga continúa.
-- `config/roles.yaml`: tarjetas y tools de cada rol, y las tools que piden confirmación.
+- `config/roles.yaml`: tarjetas, tools, recursos y prompts de cada rol, y las tools que piden confirmación.
 - `app/configuracion.py`: `cargar()` lee ambos archivos desde el entorno ya definido (no lee `.env` por sí solo).
 
 Pruebas, desde la raíz del repositorio: `pip install -r robotin/requirements.txt pytest` y `python -m pytest -q robotin/tests`.
 
 ## Agente
 
-`app/mcp_cliente.py` descubre en vivo las tools, recursos y prompts de cada servidor y aplica `roles.yaml`. `app/agente.py` conversa con el modelo que indiquen `LLM_PROVEEDOR` y `LLM_MODELO` (`ollama`, `groq`, `gemini` u `openrouter`, este último solo con modelos `:free`); con `LLM_RESPALDO_MODELO` se usa Ollama si el principal falla. Mientras no exista la confirmación del usuario, las tools que modifican datos no se ejecutan.
+`app/mcp_cliente.py` descubre en vivo las tools, recursos y prompts de cada servidor y aplica `roles.yaml`. `app/agente.py` conversa con el modelo que indiquen `LLM_PROVEEDOR` y `LLM_MODELO` (`ollama`, `groq`, `gemini` u `openrouter`, este último solo con modelos `:free`); con `LLM_RESPALDO_MODELO` se usa Ollama si el principal falla.
+
+## Confirmación, trazas, recursos, prompts y bitácora
+
+- **Confirmación:** antes de una tool listada en `requiere_confirmacion`, el agente se detiene (`HumanInTheLoopMiddleware` de LangGraph) y la pantalla muestra la tarjeta, la tool y los argumentos. Solo se ejecuta al pulsar **Confirmar**.
+- **Trazas:** cada respuesta muestra tarjeta, tool, argumentos, resultado y tiempo. Los recursos y prompts usados aparecen en las trazas de la barra lateral. Una tool caída o con error queda marcada y no tumba la respuesta.
+- **Recursos:** se abren desde la barra lateral (las plantillas piden sus parámetros) y se pueden adjuntar al siguiente mensaje.
+- **Prompts:** se eligen en la barra lateral; los mensajes que devuelve el servidor se envían al agente.
+- **Bitácora:** `logs/bitacora.log` (o `BITACORA_ARCHIVO`), una línea JSON por mensaje, respuesta, tool, recurso, prompt, confirmación y error, con fecha, hora y rol. No guarda contraseñas, tokens ni resultados correctos de las tools. Git ignora los `*.log`.
 
 ## Inicio de sesión
 
