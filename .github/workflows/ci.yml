@@ -64,20 +64,7 @@ jobs:
 
   base-datos:
     name: Base de datos
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Descargar el código del commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: servidores/base-datos/go.mod
-      - name: Ejecutar pruebas de Base de datos
-        working-directory: servidores/base-datos
-        run: go test -v -race ./...
+    uses: ./.github/workflows/base-datos.yml
 
   citas:
     name: Citas
