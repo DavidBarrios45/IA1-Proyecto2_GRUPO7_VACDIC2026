@@ -53,6 +53,16 @@ class MotorMedicina:
         # janus devuelve {'truth': False} cuando el objetivo falla.
         return bool(solucion) and solucion.get("truth", True) is not False
 
+    def _consulta_json(self, objetivo: str, consulta: dict) -> dict:
+        """Ejecuta un predicado Prolog Nombre(Entrada, Salida) que recibe y
+        devuelve JSON, y deserializa la salida a un dict de Python."""
+        entrada = json.dumps(consulta)
+        # Pasa el JSON como variable Entrada; recibe el JSON de salida en Salida.
+        solucion = self._janus.query_once(objetivo, {"Entrada": entrada})
+        if not solucion or "Salida" not in solucion:
+            raise RuntimeError("El motor de Prolog no devolvio resultado.")
+        return json.loads(solucion["Salida"])
+
     def consultar(self, consulta: dict) -> dict:
         """Evalua una consulta clinica y devuelve el resultado del motor.
 
@@ -63,13 +73,36 @@ class MotorMedicina:
                   'tratamiento', 'descartados', 'alarmas', 'requiere_referencia'
                   y 'reglas'.
         """
-        entrada = json.dumps(consulta)
-        # Pasa el JSON como variable Entrada; recibe el JSON de salida en Salida.
+        return self._consulta_json("evaluar_consulta_json(Entrada, Salida)", consulta)
+
+    def verificar(self, consulta: dict) -> dict:
+        """Revisa cada medicamento de 'medicamentos' contra el perfil del paciente
+        (alergias, contraindicaciones, edad, embarazo e interacciones) y devuelve
+        'medicamentos' con 'seguro' y 'hallazgos' por cada uno."""
+        return self._consulta_json("verificar_medicamentos_json(Entrada, Salida)", consulta)
+
+    def sugerir(self, consulta: dict) -> dict:
+        """Sugiere alternativas seguras al 'medicamento' dado para el cuadro del
+        paciente (mismo proposito terapeutico y distinto principio activo)."""
+        return self._consulta_json("sugerir_alternativa_json(Entrada, Salida)", consulta)
+
+    def enfermedades(self) -> dict:
+        """Catalogo de enfermedades con sus sintomas cardinales."""
+        solucion = self._janus.query_once("enfermedades_json(Salida)")
+        return json.loads(solucion["Salida"])
+
+    def signos_alarma(self) -> dict:
+        """Lista de signos y sintomas de alarma que obligan a referir."""
+        solucion = self._janus.query_once("signos_alarma_json(Salida)")
+        return json.loads(solucion["Salida"])
+
+    def medicamentos_por_principio(self, principio: str) -> dict:
+        """Medicamentos del catalogo con ese principio activo, con dosis,
+        edad minima, indicaciones, contraindicaciones e interacciones."""
         solucion = self._janus.query_once(
-            "evaluar_consulta_json(Entrada, Salida)", {"Entrada": entrada}
+            "medicamentos_por_principio_json(Principio, Salida)",
+            {"Principio": principio},
         )
-        if not solucion or "Salida" not in solucion:
-            raise RuntimeError("El motor de Prolog no devolvio resultado.")
         return json.loads(solucion["Salida"])
 
 

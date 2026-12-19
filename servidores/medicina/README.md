@@ -16,12 +16,11 @@
 
 ## Estado
 
-- **T1.8 (esqueleto):** el servidor valida el JWT (contrato en `docs/tecnica/contrato-jwt.md`)
-  y expone la tool de prueba `estado_medicina`.
+- **T1.8 (esqueleto):** el servidor valida el JWT (contrato en `docs/tecnica/contrato-jwt.md`).
 - **T2.1 (motor Prolog):** base de conocimiento del Proyecto 1 adaptada a la farmacia,
   motor de consulta en vivo y puente `janus` Python ↔ Prolog, con pruebas en ambos lados.
-
-Las 5 tools, 3 resources y 2 prompts del enunciado (módulo 2) se agregan en los issues siguientes.
+- **T3.1 (#25):** las 5 tools, los 3 resources y los 2 prompts del enunciado (módulo 2).
+  Ver «Capacidades MCP» abajo.
 
 ## Motor de conocimiento en Prolog (T2.1)
 
@@ -39,9 +38,14 @@ prolog/
     contradicciones.pl     contradicciones y signos de alarma (r11..r13)
     tratamiento.pl         seguridad farmacológica y alternativas (r14..r20)
     explicacion.pl         reglas activadas en cada conclusión
+    consultas_mcp.pl       consultas JSON que exponen lo anterior a las tools MCP
   pruebas/
     motor_test.pl          pruebas plunit del motor (casos principales)
 ```
+
+`consultas_mcp.pl` no agrega lógica clínica: solo expone en JSON lo que las reglas ya
+razonan (para `verificar_interacciones` y `sugerir_alternativa`) y los hechos del
+conocimiento (para los resources). Así las tools no reimplementan nada.
 
 **Sin datos quemados:** a diferencia del Proyecto 1, aquí no se guardan pacientes.
 Cada consulta llega en vivo, se evalúa dentro de un `snapshot` y se descarta. El
@@ -65,6 +69,35 @@ no un dato de calificación.
 El resultado trae `diagnostico`, `nivel`, `puntaje`, `probabilidades`, `tratamiento`
 (solo medicamentos seguros), `descartados` (con su motivo), `alarmas`, `requiere_referencia`
 y `reglas` activadas.
+
+## Capacidades MCP (tools, resources, prompts)
+
+Las tools solo traducen entre MCP y Prolog: **toda la decisión clínica vive en Prolog**.
+
+**Tools (5):**
+
+| Tool | Qué hace |
+|---|---|
+| `diagnosticar` | Diagnóstico más probable a partir de síntomas presentes/ausentes, con probabilidades, signos de alarma y si requiere referencia. No diagnostica si faltan datos. |
+| `recomendar_medicamento` | Solo medicamentos **seguros** para el diagnóstico, con su dosis del catálogo; lista los descartados con su motivo. Nunca recomienda uno contraindicado. |
+| `verificar_interacciones` | Revisa uno o varios medicamentos contra el perfil del paciente (alergia, contraindicación, edad, embarazo, interacción) y devuelve `seguro` + `hallazgos`. |
+| `sugerir_alternativa` | Propone alternativas seguras (mismo propósito, distinto principio activo) a un medicamento que no se puede usar. |
+| `revisar_existencias` | Disponibilidad en inventario. Consulta al servidor de Base de datos (`:8004`); la conexión real se habilita en T3.2 (#26). |
+
+**Resources (3):**
+
+| Resource | Contenido |
+|---|---|
+| `medicina://enfermedades` | Enfermedades diagnosticables con sus síntomas cardinales. |
+| `medicina://medicamentos/{principio_activo}` | Medicamentos con ese principio activo: dosis, edad mínima, indicaciones, contraindicaciones e interacciones. |
+| `medicina://signos-alarma` | Signos y síntomas de alarma que obligan a referir. |
+
+**Prompts (2):** `consulta_paciente` (atender a un paciente: diagnosticar → recomendar con
+seguridad) y `revisar_tratamiento` (verificar interacciones y proponer alternativas).
+
+> Las existencias (`revisar_existencias`) se inyectan con un parámetro de `crear_app`,
+> de modo que el servidor se prueba sin depender del servidor de Base de datos; la
+> conexión real por MCP con token de servicio llega en T3.2 (#26).
 
 ## Cómo correrlo en local
 
