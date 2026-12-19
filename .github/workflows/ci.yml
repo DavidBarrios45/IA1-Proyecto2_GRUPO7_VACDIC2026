@@ -57,10 +57,24 @@ jobs:
   marketing:
     name: Marketing
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
-      # Álvaro: reemplazar por la descarga del código (como en el job robotin) y las pruebas.
-      - run: echo "Pruebas de Marketing pendientes."
+      - name: Descargar el código del commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: servidores/marketing/package-lock.json
+      - name: Instalar dependencias y probar Marketing
+        working-directory: servidores/marketing
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
 
   base-datos:
     name: Base de datos
