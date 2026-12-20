@@ -2,7 +2,6 @@
 package servidor
 
 import (
-	"context"  // contexto de cada llamada a tool
 	"net/http" // handler HTTP
 	"os"       // lectura de variables de entorno
 	"strings"  // para separar la lista de orígenes
@@ -10,27 +9,21 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp" // SDK oficial de MCP para Go
 
 	"soporte/internal/autenticacion" // nuestro middleware JWT
+	"soporte/internal/indice"        // motor RAG (índice vectorial + catálogo)
 )
 
-// sinArgumentos es la entrada de una tool que no recibe parámetros.
-type sinArgumentos struct{}
-
-// estadoSoporte es la tool de prueba: confirma que el servidor responde autenticado.
-func estadoSoporte(_ context.Context, _ *mcp.CallToolRequest, _ sinArgumentos) (*mcp.CallToolResult, any, error) {
-	return &mcp.CallToolResult{
-		Content: []mcp.Content{&mcp.TextContent{Text: "Soporte disponible"}},
-	}, nil, nil
-}
-
-// CrearApp construye el handler MCP de Soporte detrás de la autenticación JWT.
-func CrearApp(secreto string, origenes map[string]bool) (http.Handler, error) {
+// CrearApp construye el handler MCP de Soporte (tools, resources y prompts)
+// detrás de la autenticación JWT, usando el motor RAG que se le inyecte.
+// El motor es un parámetro para poder probar el servidor sin Ollama.
+func CrearApp(secreto string, origenes map[string]bool, motor Motor) (http.Handler, error) {
 	// Servidor MCP con nombre y versión.
-	servidorMCP := mcp.NewServer(&mcp.Implementation{Name: "Soporte", Version: "0.1.0"}, nil)
-	// Registra la tool de prueba (las 4 tools reales de RAG van en otro issue).
-	mcp.AddTool(servidorMCP, &mcp.Tool{
-		Name:        "estado_soporte",
-		Description: "Verifica que el servidor de Soporte responde a una conexión autenticada.",
-	}, estadoSoporte)
+	servidorMCP := mcp.NewServer(&mcp.Implementation{Name: "Soporte", Version: "1.0.0"}, nil)
+
+	// Registra las capacidades: 4 tools, 3 resources y 2 prompts.
+	registrarHerramientas(servidorMCP, motor)
+	registrarRecursos(servidorMCP, motor)
+	registrarPrompts(servidorMCP)
+
 	// Transporte Streamable HTTP, sin estado y con respuesta JSON (como el resto del equipo).
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return servidorMCP }, &mcp.StreamableHTTPOptions{
 		Stateless:                  true, // una sesión temporal por petición
@@ -41,7 +34,8 @@ func CrearApp(secreto string, origenes map[string]bool) (http.Handler, error) {
 	return autenticacion.Nuevo(handler, secreto, origenes)
 }
 
-// DesdeEntorno lee la configuración del entorno y arma la app.
+// DesdeEntorno lee la configuración del entorno, abre el índice con embeddings de
+// Ollama y arma la app. Es lo que usa el binario del servidor.
 func DesdeEntorno() (http.Handler, error) {
 	// ORIGINS_PERMITIDOS es una lista separada por comas; la convertimos en un conjunto.
 	origenes := map[string]bool{}
@@ -50,5 +44,15 @@ func DesdeEntorno() (http.Handler, error) {
 			origenes[o] = true
 		}
 	}
-	return CrearApp(os.Getenv("JWT_SECRET"), origenes)
+
+	// Configuración del motor RAG (rutas, modelo, umbral) desde el entorno.
+	cfg := indice.DesdeEntorno()
+	base := indice.EmbebedorOllama(cfg.ModeloEmbeddings, cfg.URLOllama)
+	idx, err := indice.Abrir(cfg, base)
+	if err != nil {
+		return nil, err
+	}
+	motor := NuevoMotor(idx, cfg)
+
+	return CrearApp(os.Getenv("JWT_SECRET"), origenes, motor)
 }

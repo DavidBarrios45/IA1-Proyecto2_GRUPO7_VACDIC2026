@@ -60,7 +60,8 @@ cargar_relativo(DirBase, RutaRelativa) :-
    cargar_relativo(Dir, 'reglas/diagnostico.pl'),          % inferencia diagnostica
    cargar_relativo(Dir, 'reglas/contradicciones.pl'),      % alarmas y referencia
    cargar_relativo(Dir, 'reglas/tratamiento.pl'),          % seguridad farmacologica
-   cargar_relativo(Dir, 'reglas/explicacion.pl').          % reglas activadas (r01..r20)
+   cargar_relativo(Dir, 'reglas/explicacion.pl'),          % reglas activadas (r01..r20)
+   cargar_relativo(Dir, 'reglas/consultas_mcp.pl').        % consultas JSON para las tools MCP
 
 % =============================================================================
 %  4. MOTOR DE CONSULTA EN VIVO
