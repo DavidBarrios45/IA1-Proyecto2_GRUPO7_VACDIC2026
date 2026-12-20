@@ -103,14 +103,24 @@ def crear_app(
     revisar_inventario: Optional[
         Callable[[str, Optional[int]], Awaitable[dict]]
     ] = None,
+    motor: Optional[Any] = None,
 ):
     """Construye la app ASGI de Medicina.
 
     revisar_inventario: corrutina que resuelve existencias (inyectable). Por
     defecto informa que la conexión a Base de datos no está configurada. Esto
     permite probar el servidor sin depender de otro servidor del equipo.
+
+    motor: motor de conocimiento inyectable (debe exponer consultar, verificar,
+    sugerir, enfermedades, signos_alarma y medicamentos_por_principio). Por
+    defecto usa el motor Prolog real (janus). Inyectar un doble permite probar
+    las tools por un cliente MCP real sin necesitar SWI-Prolog ni janus, de modo
+    que esas pruebas también corren en CI.
     """
     inventario = revisar_inventario or _inventario_no_conectado
+    # Si no se inyecta motor, se usa el real (creado de forma perezosa la primera
+    # vez que una tool lo necesita, para no exigir janus al construir la app).
+    obtener = (lambda: motor) if motor is not None else obtener_motor
 
     mcp = FastMCP(
         "Medicina",
@@ -140,7 +150,7 @@ def crear_app(
         paciente requiere referencia médica. No inventa: si los datos no alcanzan,
         el diagnóstico es nulo y pide referencia."""
         _validar_rango(edad=edad, dias_evolucion=dias_evolucion)
-        resultado = obtener_motor().consultar(
+        resultado = obtener().consultar(
             _consulta(presentes, ausentes, edad, sexo, embarazo,
                       None, None, None, candidatas, dias_evolucion)
         )
@@ -175,7 +185,7 @@ def crear_app(
         referencia médica. Nunca recomienda un medicamento contraindicado. Ante
         signos de alarma antepone la referencia médica a cualquier recomendación."""
         _validar_rango(edad=edad, dias_evolucion=dias_evolucion)
-        resultado = obtener_motor().consultar(
+        resultado = obtener().consultar(
             _consulta(presentes, ausentes, edad, sexo, embarazo,
                       alergias, cronicas, tratamiento_actual, candidatas, dias_evolucion)
         )
@@ -222,7 +232,7 @@ def crear_app(
             "tratamiento_actual": tratamiento_actual or [],
             "candidatas": candidatas or [],
         }
-        return obtener_motor().verificar(consulta)
+        return obtener().verificar(consulta)
 
     @mcp.tool()
     def sugerir_alternativa(
@@ -247,7 +257,7 @@ def crear_app(
         consulta = _consulta(presentes, ausentes, edad, sexo, embarazo,
                              alergias, cronicas, tratamiento_actual, candidatas, dias_evolucion)
         consulta["medicamento"] = medicamento
-        return obtener_motor().sugerir(consulta)
+        return obtener().sugerir(consulta)
 
     @mcp.tool()
     async def revisar_existencias(
@@ -270,7 +280,7 @@ def crear_app(
         mime_type="application/json",
     )
     def recurso_enfermedades() -> str:
-        return json.dumps(obtener_motor().enfermedades(), ensure_ascii=False, indent=2)
+        return json.dumps(obtener().enfermedades(), ensure_ascii=False, indent=2)
 
     @mcp.resource(
         "medicina://medicamentos/{principio_activo}",
@@ -281,7 +291,7 @@ def crear_app(
     )
     def recurso_medicamentos(principio_activo: str) -> str:
         return json.dumps(
-            obtener_motor().medicamentos_por_principio(principio_activo),
+            obtener().medicamentos_por_principio(principio_activo),
             ensure_ascii=False,
             indent=2,
         )
@@ -294,7 +304,7 @@ def crear_app(
         mime_type="application/json",
     )
     def recurso_signos_alarma() -> str:
-        return json.dumps(obtener_motor().signos_alarma(), ensure_ascii=False, indent=2)
+        return json.dumps(obtener().signos_alarma(), ensure_ascii=False, indent=2)
 
     # -------------------------------------------------------------- PROMPTS ---
 
