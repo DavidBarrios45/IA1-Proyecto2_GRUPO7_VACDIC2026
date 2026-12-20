@@ -26,6 +26,64 @@ def token(secreto=SECRETO, algoritmo="HS256", **cambios):
     }
     return jwt.encode({**claims, **cambios}, secreto, algorithm=algoritmo)
 
+
+class MotorFalso:
+    """Doble del motor de conocimiento para probar las tools por un cliente MCP
+    real SIN SWI-Prolog ni janus (así estas pruebas también corren en CI).
+
+    Devuelve datos fijos con la MISMA forma que el motor Prolog real, de modo que
+    ejercita el servidor completo (transporte MCP, despacho de tools, validaciones
+    y la advertencia de alarma) sin inventar lógica clínica."""
+
+    def consultar(self, consulta):
+        return {
+            "diagnostico": "dengue",
+            "diagnostico_nombre": "Dengue",
+            "nivel": "probable",
+            "puntaje": 0.8,
+            "probabilidades": [{"enfermedad": "dengue", "probabilidad": 0.8}],
+            "tratamiento": [{"medicamento": "paracetamol_500", "dosis": "500 mg c/8h"}],
+            "descartados": [{"medicamento": "ibuprofeno_400", "motivo": "contraindicacion"}],
+            "alarmas": ["sangrado_activo"],
+            "requiere_referencia": True,
+            "reglas": ["r07", "r15"],
+        }
+
+    def verificar(self, consulta):
+        return {
+            "medicamentos": [
+                {"medicamento": m, "seguro": False, "hallazgos": ["contraindicacion"]}
+                for m in consulta.get("medicamentos", [])
+            ]
+        }
+
+    def sugerir(self, consulta):
+        return {
+            "medicamento": consulta.get("medicamento"),
+            "alternativas": [{"medicamento": "paracetamol_500", "principio_activo": "paracetamol"}],
+        }
+
+    def enfermedades(self):
+        return {"enfermedades": [{"id": "dengue", "nombre": "Dengue"}]}
+
+    def signos_alarma(self):
+        return {"signos": ["sangrado_activo"]}
+
+    def medicamentos_por_principio(self, principio):
+        return {"principio_activo": principio, "medicamentos": []}
+
+
+async def _inventario_falso(medicamento, sucursal_id=None):
+    """Cliente de Base de datos simulado para inyectar en las pruebas."""
+    return {
+        "medicamento": medicamento,
+        "sucursal_id": sucursal_id,
+        "disponible": True,
+        "existencias_total": 40,
+        "sucursales": [{"sucursal_id": 2, "sucursal": "Centro", "existencias": 40}],
+        "num_filas": 1,
+    }
+
 # Pruebas parametrizadas para verificar que los tokens inválidos o ausentes son rechazados con el código de error correspondiente.
 @pytest.mark.parametrize(
     ("jwt_token", "codigo"),
@@ -278,6 +336,52 @@ async def test_encadena_tres_tools(anyio_backend):
                     )
                     assert datos(exi)["disponible"] is True
                     assert datos(exi)["existencias_total"] == 40
+
+
+# Prueba de las 5 tools por un cliente MCP REAL con el motor inyectado (MotorFalso)
+# y un cliente de Base de datos simulado. No necesita janus, así que corre en CI y
+# ejercita el servidor completo: transporte MCP, despacho de tools, validaciones y
+# la advertencia de alarma. 
+@pytest.mark.anyio
+async def test_tools_por_cliente_mcp_con_motor_inyectado(anyio_backend):
+    def datos(respuesta):
+        return json.loads(respuesta.content[0].text)
+
+    app = crear_app(
+        SECRETO, set(), revisar_inventario=_inventario_falso, motor=MotorFalso()
+    )
+    async with app.app.router.lifespan_context(app.app):
+        transporte = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transporte,
+            headers={"Authorization": f"Bearer {token()}"},
+        ) as http:
+            async with streamable_http_client(URL, http_client=http) as (leer, escribir, _):
+                async with ClientSession(leer, escribir) as cliente:
+                    await cliente.initialize()
+
+                    dx = await cliente.call_tool("diagnosticar", {"presentes": ["fiebre"]})
+                    assert datos(dx)["diagnostico"] == "dengue"
+
+                    # recomendar: ante alarma, trae advertencia y nunca el contraindicado.
+                    rec = datos(await cliente.call_tool("recomendar_medicamento", {"presentes": ["fiebre"]}))
+                    assert "advertencia" in rec
+                    assert "ibuprofeno_400" in [m["medicamento"] for m in rec["descartados"]]
+                    assert "paracetamol_500" in [m["medicamento"] for m in rec["tratamiento"]]
+
+                    ver = datos(await cliente.call_tool("verificar_interacciones", {"medicamentos": ["ibuprofeno_400"]}))
+                    assert ver["medicamentos"][0]["seguro"] is False
+
+                    sug = datos(await cliente.call_tool("sugerir_alternativa", {"medicamento": "ibuprofeno_400"}))
+                    assert "paracetamol_500" in [a["medicamento"] for a in sug["alternativas"]]
+
+                    exi = datos(await cliente.call_tool("revisar_existencias", {"medicamento": "paracetamol_500", "sucursal_id": 2}))
+                    assert exi["disponible"] is True
+                    assert exi["existencias_total"] == 40
+
+                    # Un resource también responde con el motor inyectado.
+                    enf = await cliente.read_resource("medicina://enfermedades")
+                    assert "Dengue" in enf.contents[0].text
 
 
 @pytest.fixture

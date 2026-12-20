@@ -25,6 +25,10 @@
 - **T3.2 (#26):** reglas de seguridad reforzadas (referir ante signos de alarma antes de
   recomendar, rechazo de entradas fuera de rango) y conexión real a Base de datos (`:8004`)
   por MCP con token de servicio. Ver «Seguridad» y «Conexión a Base de datos» abajo.
+- **T3.3 (#27):** pruebas `pytest` con cliente MCP real (sin LLM), incluidos los rechazos
+  `401`/`403`, que corren en CI. El motor de conocimiento es inyectable en `crear_app`, así
+  que un doble (`MotorFalso`) permite ejercitar las 5 tools por un cliente MCP real **sin
+  SWI-Prolog ni janus**; por eso esas pruebas también corren en el runner de GitHub Actions.
 
 ## Motor de conocimiento en Prolog (T2.1)
 
