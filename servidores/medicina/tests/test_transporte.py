@@ -195,6 +195,91 @@ async def test_tools_medicina_extremo_a_extremo(anyio_backend):
                     assert datos(exi)["disponible"] is None
 
 
+# Prueba de la regla de seguridad "rechazar entradas fuera de rango": no necesita
+# janus, porque la validación vive en el servidor y corta antes de llamar al motor.
+@pytest.mark.anyio
+async def test_rechaza_entradas_fuera_de_rango(anyio_backend):
+    app = crear_app(SECRETO, set())
+    async with app.app.router.lifespan_context(app.app):
+        transporte = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transporte,
+            headers={"Authorization": f"Bearer {token()}"},
+        ) as http:
+            async with streamable_http_client(URL, http_client=http) as (leer, escribir, _):
+                async with ClientSession(leer, escribir) as cliente:
+                    await cliente.initialize()
+
+                    # edad fuera de rango: la tool devuelve error, no un diagnóstico.
+                    mala_edad = await cliente.call_tool("diagnosticar", {"edad": 999})
+                    assert mala_edad.isError is True
+
+                    # medicamento vacío en revisar_existencias: también se rechaza.
+                    vacio = await cliente.call_tool("revisar_existencias", {"medicamento": "  "})
+                    assert vacio.isError is True
+
+
+# Ejemplo que ENCADENA 3 tools (criterio del enunciado): diagnosticar ->
+# recomendar_medicamento -> revisar_existencias. Las dos primeras usan el motor
+# Prolog (requieren janus); la tercera usa un cliente de Base de datos simulado
+# e inyectado, para no depender del servidor :8004 en las pruebas.
+@pytest.mark.anyio
+async def test_encadena_tres_tools(anyio_backend):
+    pytest.importorskip("janus_swi", reason="janus_swi requiere SWI-Prolog y un compilador de C++")
+
+    def datos(respuesta):
+        return json.loads(respuesta.content[0].text)
+
+    # Cliente de Base de datos simulado: responde como lo haría :8004 por MCP.
+    async def inventario_falso(medicamento, sucursal_id=None):
+        return {
+            "medicamento": medicamento,
+            "sucursal_id": sucursal_id,
+            "disponible": True,
+            "existencias_total": 40,
+            "sucursales": [
+                {"sucursal_id": 2, "sucursal": "Centro", "existencias": 40}
+            ],
+            "num_filas": 1,
+        }
+
+    app = crear_app(SECRETO, set(), revisar_inventario=inventario_falso)
+    async with app.app.router.lifespan_context(app.app):
+        transporte = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transporte,
+            headers={"Authorization": f"Bearer {token()}"},
+        ) as http:
+            async with streamable_http_client(URL, http_client=http) as (leer, escribir, _):
+                async with ClientSession(leer, escribir) as cliente:
+                    await cliente.initialize()
+
+                    caso = {
+                        "presentes": ["fiebre", "mialgias", "dolor_retroocular"],
+                        "candidatas": ["dengue", "influenza"],
+                        "edad": 30,
+                    }
+
+                    # 1) diagnosticar
+                    dx = await cliente.call_tool("diagnosticar", caso)
+                    assert datos(dx)["diagnostico"] == "dengue"
+
+                    # 2) recomendar_medicamento: nunca el ibuprofeno (contraindicado en dengue).
+                    rec = await cliente.call_tool("recomendar_medicamento", caso)
+                    tratamiento = datos(rec)["tratamiento"]
+                    ids = [m["medicamento"] for m in tratamiento]
+                    assert "ibuprofeno_400" not in ids
+                    assert tratamiento, "debe haber al menos un medicamento seguro"
+
+                    # 3) revisar_existencias del primer medicamento recomendado.
+                    exi = await cliente.call_tool(
+                        "revisar_existencias",
+                        {"medicamento": ids[0], "sucursal_id": 2},
+                    )
+                    assert datos(exi)["disponible"] is True
+                    assert datos(exi)["existencias_total"] == 40
+
+
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
