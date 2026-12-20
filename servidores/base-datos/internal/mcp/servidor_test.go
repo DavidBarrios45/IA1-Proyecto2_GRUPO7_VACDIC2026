@@ -173,6 +173,30 @@ func TestTransporteHTTP_RechazoAutenticacion(t *testing.T) {
 			codigo:     "token_invalido",
 		},
 		{
+			nombre:     "farmaceutico sin sucursal ni servicio",
+			authHeader: "Bearer " + firmarTokenTest(t, "HS256", map[string]any{"rol": "farmaceutico", "user_id": "5", "cliente_id": nil, "sucursal_id": nil, "exp": time.Now().Unix() + 300}, secretoTest),
+			status:     http.StatusUnauthorized,
+			codigo:     "token_invalido",
+		},
+		{
+			nombre:     "gerente con sucursal_id",
+			authHeader: "Bearer " + firmarTokenTest(t, "HS256", map[string]any{"rol": "gerente", "user_id": "1", "cliente_id": nil, "sucursal_id": 2, "exp": time.Now().Unix() + 300}, secretoTest),
+			status:     http.StatusUnauthorized,
+			codigo:     "token_invalido",
+		},
+		{
+			nombre:     "servicio no reconocido",
+			authHeader: "Bearer " + firmarTokenTest(t, "HS256", map[string]any{"rol": "gerente", "user_id": "svc:citas", "cliente_id": nil, "sucursal_id": nil, "servicio": "citas", "exp": time.Now().Unix() + 300}, secretoTest),
+			status:     http.StatusUnauthorized,
+			codigo:     "token_invalido",
+		},
+		{
+			nombre:     "token malformado sin tres partes",
+			authHeader: "Bearer solo-una-parte",
+			status:     http.StatusUnauthorized,
+			codigo:     "token_invalido",
+		},
+		{
 			nombre: "origin no permitido",
 			origin: "https://otro.local",
 			status: http.StatusForbidden,
@@ -224,6 +248,18 @@ func TestTransporteHTTP_RechazoAutenticacion(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("cliente_mcp_real_rechaza_token_invalido", func(t *testing.T) {
+		cliente := mcp.NewClient(&mcp.Implementation{Name: "test-invalid-client", Version: "1.0.0"}, nil)
+		transporte := &mcp.StreamableClientTransport{
+			Endpoint:             srv.URL + "/mcp",
+			HTTPClient:           &http.Client{Transport: transporteBearer{token: alterado}},
+			DisableStandaloneSSE: true,
+		}
+		if _, err := cliente.Connect(context.Background(), transporte, nil); err == nil {
+			t.Fatalf("esperaba error al conectar cliente MCP real con token alterado")
+		}
+	})
 }
 
 func TestCapacidadesMCP_PorRolYContrato(t *testing.T) {
@@ -402,13 +438,47 @@ func TestIntegracionPostgreSQLReal_RolesVistasYConsultas(t *testing.T) {
 	srv := httptest.NewServer(CrearHandler(val, db.NuevoConsultor(pools)))
 	defer srv.Close()
 
-	// 1) Cliente: solo v_catalogo_publico, sin ventas/costos, ni fuga de DSN en errores
+	assertErrorSinCredenciales := func(t *testing.T, res *mcp.CallToolResult, err error, contexto string) {
+		t.Helper()
+		if err == nil && (res == nil || !res.IsError) {
+			t.Fatalf("%s debió rechazarse", contexto)
+		}
+		if res != nil && len(res.Content) > 0 {
+			msg := res.Content[0].(*mcp.TextContent).Text
+			for _, secreto := range []string{pwCliente, pwFarm, pwGerente, "postgres://", "postgresql://", "password="} {
+				if secreto != "" && strings.Contains(msg, secreto) {
+					t.Fatalf("%s filtró información sensible en error: %s", contexto, msg)
+				}
+			}
+		}
+	}
+
+	// 1) Cliente: solo v_catalogo_publico, sin ventas/costos, rechazo de no-SELECT ni fuga de DSN en errores
 	t.Run("cliente_postgresql_real", func(t *testing.T) {
 		tk := firmarTokenTest(t, "HS256", map[string]any{
 			"rol": "cliente", "user_id": "4", "cliente_id": 15, "sucursal_id": nil, "exp": time.Now().Unix() + 300,
 		}, secretoTest)
 		sesion := conectarClienteTest(t, srv.URL+"/mcp", tk)
 		defer sesion.Close()
+
+		toolsRes, err := sesion.ListTools(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var nombresTools []string
+		for _, tool := range toolsRes.Tools {
+			nombresTools = append(nombresTools, tool.Name)
+		}
+		slices.Sort(nombresTools)
+		if strings.Join(nombresTools, ",") != "consultar,describir_vista,listar_vistas" {
+			t.Fatalf("tools cliente = %v, no debe incluir explicar_consulta", nombresTools)
+		}
+		if _, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "explicar_consulta",
+			Arguments: map[string]any{"sql": "SELECT 1"},
+		}); err == nil {
+			t.Fatalf("cliente no debe poder invocar explicar_consulta")
+		}
 
 		vistasRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{Name: "listar_vistas"})
 		if err != nil || vistasRes.IsError {
@@ -420,6 +490,42 @@ func TestIntegracionPostgreSQLReal_RolesVistasYConsultas(t *testing.T) {
 		}
 		if len(lv.Vistas) != 1 || lv.Vistas[0].Nombre != "v_catalogo_publico" {
 			t.Fatalf("vistas de cliente = %+v, esperaba solo v_catalogo_publico", lv.Vistas)
+		}
+
+		descRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "describir_vista",
+			Arguments: map[string]any{"nombre": "v_catalogo_publico"},
+		})
+		if err != nil || descRes.IsError {
+			t.Fatalf("describir_vista v_catalogo_publico falló: %v", err)
+		}
+		var desc db.DescripcionVista
+		if err := json.Unmarshal([]byte(descRes.Content[0].(*mcp.TextContent).Text), &desc); err != nil {
+			t.Fatal(err)
+		}
+		for _, col := range desc.Columnas {
+			if col.Nombre == "costo" || col.Nombre == "existencias" {
+				t.Fatalf("v_catalogo_publico expuso columna prohibida: %s", col.Nombre)
+			}
+		}
+
+		recLista, err := sesion.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "bd://vistas"})
+		if err != nil || len(recLista.Contents) == 0 {
+			t.Fatalf("error leyendo bd://vistas como cliente: %v", err)
+		}
+		recVista, err := sesion.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "bd://vistas/v_catalogo_publico"})
+		if err != nil || len(recVista.Contents) == 0 {
+			t.Fatalf("error leyendo bd://vistas/v_catalogo_publico: %v", err)
+		}
+		if _, err := sesion.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "bd://vistas/venta"}); err == nil {
+			t.Fatalf("cliente no debe poder leer bd://vistas/venta")
+		}
+		promptRes, err := sesion.GetPrompt(context.Background(), &mcp.GetPromptParams{
+			Name:      "pregunta_a_sql",
+			Arguments: map[string]string{"pregunta": "productos disponibles"},
+		})
+		if err != nil || len(promptRes.Messages) == 0 {
+			t.Fatalf("error obteniendo prompt pregunta_a_sql: %v", err)
 		}
 
 		consRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
@@ -440,29 +546,73 @@ func TestIntegracionPostgreSQLReal_RolesVistasYConsultas(t *testing.T) {
 			t.Fatalf("esperaba precio_venta numérico en JSON, obtenido %T", qc.Filas[0]["precio_venta"])
 		}
 
-		// Intento de leer venta como cliente -> PostgreSQL lo rechaza sin filtrar contraseña ni DSN
-		ventaRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
-			Name:      "consultar",
-			Arguments: map[string]any{"sql": "SELECT * FROM farmacia.venta LIMIT 1"},
-		})
-		if err == nil && !ventaRes.IsError {
-			t.Fatalf("cliente pudo consultar farmacia.venta")
+		// Escapes de permisos por PostgreSQL: todos deben fallar sin filtrar credenciales ni DSN
+		for _, sqlProhibido := range []string{
+			"SELECT * FROM farmacia.venta LIMIT 1",
+			"SELECT costo FROM farmacia.producto LIMIT 1",
+			"SELECT * FROM farmacia.cliente LIMIT 1",
+			"SELECT * FROM farmacia.inventario LIMIT 1",
+			"SELECT * FROM farmacia.usuario_app LIMIT 1",
+		} {
+			res, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+				Name:      "consultar",
+				Arguments: map[string]any{"sql": sqlProhibido},
+			})
+			assertErrorSinCredenciales(t, res, err, "cliente "+sqlProhibido)
 		}
-		if ventaRes != nil && len(ventaRes.Content) > 0 {
-			msg := ventaRes.Content[0].(*mcp.TextContent).Text
-			if strings.Contains(msg, pwCliente) || strings.Contains(msg, "postgres://") {
-				t.Fatalf("el error filtró credenciales: %s", msg)
-			}
+
+		// Rechazo real por cliente MCP de sentencias no-SELECT / escapes
+		for _, sqlNoSelect := range []string{
+			"INSERT INTO farmacia.producto (nombre) VALUES ('hack')",
+			"UPDATE farmacia.producto SET precio_venta = 1",
+			"DELETE FROM farmacia.producto",
+			"DROP TABLE farmacia.producto",
+			"SELECT 1; DELETE FROM farmacia.venta",
+			"COMMIT; DROP TABLE farmacia.venta",
+			"WITH del AS (DELETE FROM farmacia.venta RETURNING *) SELECT * FROM del",
+			"SELECT * INTO temp_copia FROM farmacia.v_catalogo_publico",
+			"SELECT * FROM farmacia.v_catalogo_publico FOR UPDATE",
+			"SET TRANSACTION READ WRITE; SELECT 1",
+		} {
+			res, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+				Name:      "consultar",
+				Arguments: map[string]any{"sql": sqlNoSelect},
+			})
+			assertErrorSinCredenciales(t, res, err, "no-SELECT "+sqlNoSelect)
 		}
 	})
 
-	// 2) Farmacéutico (token de servicio Medicina): lee inventario actual, no lee ventas
+	// 2) Farmacéutico (token de servicio Medicina): lee inventario actual, no lee ventas ni clientes
 	t.Run("farmaceutico_svc_medicina_postgresql_real", func(t *testing.T) {
 		tk := firmarTokenTest(t, "HS256", map[string]any{
 			"rol": "farmaceutico", "user_id": "svc:medicina", "cliente_id": nil, "sucursal_id": nil, "servicio": "medicina", "exp": time.Now().Unix() + 300,
 		}, secretoTest)
 		sesion := conectarClienteTest(t, srv.URL+"/mcp", tk)
 		defer sesion.Close()
+
+		if _, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "explicar_consulta",
+			Arguments: map[string]any{"sql": "SELECT 1"},
+		}); err == nil {
+			t.Fatalf("farmacéutico no debe poder invocar explicar_consulta")
+		}
+
+		vistasRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{Name: "listar_vistas"})
+		if err != nil || vistasRes.IsError {
+			t.Fatalf("listar_vistas farmaceutico falló: %v", err)
+		}
+		var lv salidaListarVistas
+		_ = json.Unmarshal([]byte(vistasRes.Content[0].(*mcp.TextContent).Text), &lv)
+		nombresVistas := make(map[string]bool)
+		for _, v := range lv.Vistas {
+			nombresVistas[v.Nombre] = true
+		}
+		if !nombresVistas["v_inventario_actual"] || !nombresVistas["v_catalogo_farmaceutico"] {
+			t.Fatalf("faltan vistas de farmacéutico: %+v", lv.Vistas)
+		}
+		if nombresVistas["venta"] || nombresVistas["cliente"] || nombresVistas["usuario_app"] {
+			t.Fatalf("farmacéutico vio tablas prohibidas: %+v", lv.Vistas)
+		}
 
 		res, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
 			Name:      "consultar",
@@ -477,22 +627,64 @@ func TestIntegracionPostgreSQLReal_RolesVistasYConsultas(t *testing.T) {
 			t.Fatalf("esperaba límite máximo 500 y filas > 0, obtenido %+v", qc)
 		}
 
-		ventaRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
-			Name:      "consultar",
-			Arguments: map[string]any{"sql": "SELECT * FROM farmacia.venta LIMIT 1"},
-		})
-		if err == nil && !ventaRes.IsError {
-			t.Fatalf("farmacéutico pudo leer ventas")
+		for _, sqlProhibido := range []string{
+			"SELECT * FROM farmacia.venta LIMIT 1",
+			"SELECT * FROM farmacia.cliente LIMIT 1",
+			"SELECT costo FROM farmacia.producto LIMIT 1",
+			"SELECT * FROM farmacia.usuario_app LIMIT 1",
+		} {
+			res, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+				Name:      "consultar",
+				Arguments: map[string]any{"sql": sqlProhibido},
+			})
+			assertErrorSinCredenciales(t, res, err, "farmaceutico "+sqlProhibido)
 		}
 	})
 
-	// 3) Gerente (token de servicio Marketing): explicar_consulta sin ANALYZE, lectura de ventas, usuario_app bloqueada
+	// 3) Gerente (token de servicio Marketing): 4 tools, explicar_consulta sin ANALYZE, límites 100/500, usuario_app bloqueada
 	t.Run("gerente_svc_marketing_postgresql_real", func(t *testing.T) {
 		tk := firmarTokenTest(t, "HS256", map[string]any{
 			"rol": "gerente", "user_id": "svc:marketing", "cliente_id": nil, "sucursal_id": nil, "servicio": "marketing", "exp": time.Now().Unix() + 300,
 		}, secretoTest)
 		sesion := conectarClienteTest(t, srv.URL+"/mcp", tk)
 		defer sesion.Close()
+
+		// Límite por defecto 100 cuando no se indica limite
+		resDef, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "consultar",
+			Arguments: map[string]any{"sql": "SELECT venta_id FROM farmacia.venta ORDER BY venta_id"},
+		})
+		if err != nil || resDef.IsError {
+			t.Fatalf("consultar ventas defecto falló: %v", err)
+		}
+		var qcDef db.ResultadoConsulta
+		_ = json.Unmarshal([]byte(resDef.Content[0].(*mcp.TextContent).Text), &qcDef)
+		if qcDef.NumFilas != 100 || qcDef.LimiteAplicado != 100 || !qcDef.Truncado {
+			t.Fatalf("esperaba 100 filas por defecto con truncado=true, obtenido %+v", qcDef)
+		}
+
+		// Tope máximo 500 cuando se pide > 500
+		resMax, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "consultar",
+			Arguments: map[string]any{"sql": "SELECT venta_id FROM farmacia.venta ORDER BY venta_id", "limite": 999},
+		})
+		if err != nil || resMax.IsError {
+			t.Fatalf("consultar ventas max falló: %v", err)
+		}
+		var qcMax db.ResultadoConsulta
+		_ = json.Unmarshal([]byte(resMax.Content[0].(*mcp.TextContent).Text), &qcMax)
+		if qcMax.NumFilas != 500 || qcMax.LimiteAplicado != 500 || !qcMax.Truncado {
+			t.Fatalf("esperaba tope 500 filas con truncado=true, obtenido %+v", qcMax)
+		}
+
+		// JOIN con nombres de columna repetidos (ej. p.nombre y l.nombre)
+		resJoin, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "consultar",
+			Arguments: map[string]any{"sql": "SELECT p.nombre, l.nombre FROM farmacia.producto p JOIN farmacia.laboratorio l ON l.laboratorio_id = p.laboratorio_id ORDER BY p.producto_id", "limite": 2},
+		})
+		if err != nil || resJoin.IsError {
+			t.Fatalf("consultar JOIN con columnas homónimas falló: %v", err)
+		}
 
 		planRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
 			Name:      "explicar_consulta",
@@ -507,13 +699,25 @@ func TestIntegracionPostgreSQLReal_RolesVistasYConsultas(t *testing.T) {
 			t.Fatalf("plan inesperado: %+v", plan)
 		}
 
-		// usuario_app bloqueada incluso para gerente
-		authRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
-			Name:      "consultar",
-			Arguments: map[string]any{"sql": "SELECT * FROM farmacia.usuario_app"},
-		})
-		if err == nil && !authRes.IsError {
-			t.Fatalf("gerente pudo leer usuario_app")
+		// explicar_consulta debe rechazar ANALYZE y escrituras
+		for _, sqlInvalido := range []string{"EXPLAIN ANALYZE SELECT 1", "DELETE FROM farmacia.venta"} {
+			badPlan, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+				Name:      "explicar_consulta",
+				Arguments: map[string]any{"sql": sqlInvalido},
+			})
+			assertErrorSinCredenciales(t, badPlan, err, "explicar_consulta "+sqlInvalido)
+		}
+
+		// usuario_app bloqueada incluso para gerente, y errores SQL sin credenciales
+		for _, sqlErr := range []string{
+			"SELECT * FROM farmacia.usuario_app",
+			"SELECT columna_que_no_existe FROM farmacia.v_catalogo_publico",
+		} {
+			authRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+				Name:      "consultar",
+				Arguments: map[string]any{"sql": sqlErr},
+			})
+			assertErrorSinCredenciales(t, authRes, err, "gerente "+sqlErr)
 		}
 	})
 }
