@@ -6,9 +6,11 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +21,62 @@ import (
 )
 
 const secretoTest = "secreto-local-de-pruebas-base-datos-012345"
+
+type consultorStub struct{}
+
+func (consultorStub) ListarVistas(_ context.Context, rol string) ([]db.VistaInfo, error) {
+	if rol == "cliente" {
+		return []db.VistaInfo{{Nombre: "v_catalogo_publico", Tipo: "vista", Descripcion: "Catálogo público"}}, nil
+	}
+	return []db.VistaInfo{
+		{Nombre: "v_catalogo_publico", Tipo: "vista", Descripcion: "Catálogo público"},
+		{Nombre: "v_inventario_actual", Tipo: "vista", Descripcion: "Inventario actual"},
+	}, nil
+}
+
+func (consultorStub) DescribirVista(_ context.Context, rol, nombre string) (db.DescripcionVista, error) {
+	if rol == "cliente" && nombre != "v_catalogo_publico" {
+		return db.DescripcionVista{}, errors.New("vista no visible")
+	}
+	return db.DescripcionVista{
+		Nombre:      nombre,
+		Tipo:        "vista",
+		Descripcion: "Vista de prueba",
+		Columnas: []db.ColumnaInfo{
+			{Nombre: "producto_id", Tipo: "integer", Nulo: false},
+			{Nombre: "nombre", Tipo: "text", Nulo: false},
+		},
+		ConsultaEjemplo: "SELECT producto_id, nombre FROM farmacia." + nombre + " LIMIT 10",
+	}, nil
+}
+
+func (consultorStub) Consultar(_ context.Context, _ string, sqlTexto string, limite int) (db.ResultadoConsulta, error) {
+	limpio, err := db.ValidarSelectUnico(sqlTexto)
+	if err != nil {
+		return db.ResultadoConsulta{}, err
+	}
+	if limite <= 0 {
+		limite = db.LimiteDefecto
+	}
+	return db.ResultadoConsulta{
+		Columnas:       []string{"producto_id", "nombre"},
+		Filas:          []map[string]any{{"producto_id": 1, "nombre": "Aspirina"}},
+		NumFilas:       1,
+		LimiteAplicado: limite,
+		SQLEjecutado:   limpio,
+	}, nil
+}
+
+func (consultorStub) ExplicarConsulta(_ context.Context, _ string, sqlTexto string) (db.ResultadoPlan, error) {
+	limpio, err := db.ValidarSelectUnico(sqlTexto)
+	if err != nil {
+		return db.ResultadoPlan{}, err
+	}
+	return db.ResultadoPlan{
+		SQLEjecutado: "EXPLAIN (FORMAT TEXT) " + limpio,
+		Plan:         []string{"Seq Scan on producto  (cost=0.00..1.19 rows=19 width=40)"},
+	}, nil
+}
 
 type transporteBearer struct {
 	token string
@@ -47,12 +105,27 @@ func firmarTokenTest(t *testing.T, alg string, claims map[string]any, secreto st
 	return datos + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
+func conectarClienteTest(t *testing.T, url, tk string) *mcp.ClientSession {
+	t.Helper()
+	cliente := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "1.0.0"}, nil)
+	transporte := &mcp.StreamableClientTransport{
+		Endpoint:             url,
+		HTTPClient:           &http.Client{Transport: transporteBearer{token: tk}},
+		DisableStandaloneSSE: true,
+	}
+	sesion, err := cliente.Connect(context.Background(), transporte, nil)
+	if err != nil {
+		t.Fatalf("error conectando cliente MCP: %v", err)
+	}
+	return sesion
+}
+
 func TestTransporteHTTP_RechazoAutenticacion(t *testing.T) {
 	val, err := auth.NuevoValidador(secretoTest, []string{"https://inspector.local"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(CrearHandler(val, nil))
+	srv := httptest.NewServer(CrearHandler(val, consultorStub{}))
 	defer srv.Close()
 
 	valido := firmarTokenTest(t, "HS256", map[string]any{
@@ -153,85 +226,140 @@ func TestTransporteHTTP_RechazoAutenticacion(t *testing.T) {
 	}
 }
 
-func TestClienteMCPReal_StreamableHTTP(t *testing.T) {
+func TestCapacidadesMCP_PorRolYContrato(t *testing.T) {
 	val, err := auth.NuevoValidador(secretoTest, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(CrearHandler(val, nil))
+	srv := httptest.NewServer(CrearHandler(val, consultorStub{}))
 	defer srv.Close()
 
-	roles := []struct {
-		nombre string
-		claims map[string]any
-		rol    string
-	}{
-		{
-			nombre: "cliente",
-			claims: map[string]any{"rol": "cliente", "user_id": "4", "cliente_id": 15, "sucursal_id": nil, "exp": time.Now().Unix() + 300},
-			rol:    "cliente",
-		},
-		{
-			nombre: "farmaceutico",
-			claims: map[string]any{"rol": "farmaceutico", "user_id": "2", "cliente_id": nil, "sucursal_id": 1, "exp": time.Now().Unix() + 300},
-			rol:    "farmaceutico",
-		},
-		{
-			nombre: "gerente",
-			claims: map[string]any{"rol": "gerente", "user_id": "1", "cliente_id": nil, "sucursal_id": nil, "exp": time.Now().Unix() + 300},
-			rol:    "gerente",
-		},
-		{
-			nombre: "servicio medicina",
-			claims: map[string]any{"rol": "farmaceutico", "user_id": "svc:medicina", "cliente_id": nil, "sucursal_id": nil, "servicio": "medicina", "exp": time.Now().Unix() + 300},
-			rol:    "farmaceutico",
-		},
-		{
-			nombre: "servicio marketing",
-			claims: map[string]any{"rol": "gerente", "user_id": "svc:marketing", "cliente_id": nil, "sucursal_id": nil, "servicio": "marketing", "exp": time.Now().Unix() + 300},
-			rol:    "gerente",
-		},
-	}
+	tkCliente := firmarTokenTest(t, "HS256", map[string]any{
+		"rol": "cliente", "user_id": "4", "cliente_id": 15, "sucursal_id": nil, "exp": time.Now().Unix() + 300,
+	}, secretoTest)
+	tkFarm := firmarTokenTest(t, "HS256", map[string]any{
+		"rol": "farmaceutico", "user_id": "2", "cliente_id": nil, "sucursal_id": 1, "exp": time.Now().Unix() + 300,
+	}, secretoTest)
+	tkGerente := firmarTokenTest(t, "HS256", map[string]any{
+		"rol": "gerente", "user_id": "1", "cliente_id": nil, "sucursal_id": nil, "exp": time.Now().Unix() + 300,
+	}, secretoTest)
 
-	for _, r := range roles {
-		t.Run(r.nombre, func(t *testing.T) {
-			tk := firmarTokenTest(t, "HS256", r.claims, secretoTest)
-			cliente := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "1.0.0"}, nil)
-			transporte := &mcp.StreamableClientTransport{
-				Endpoint:             srv.URL + "/mcp",
-				HTTPClient:           &http.Client{Transport: transporteBearer{token: tk}},
-				DisableStandaloneSSE: true,
-			}
-			sesion, err := cliente.Connect(context.Background(), transporte, nil)
-			if err != nil {
-				t.Fatalf("error conectando cliente MCP: %v", err)
-			}
+	// Cliente y farmacéutico: 3 tools, 2 resources (1 fijo + 1 plantilla) y 1 prompt
+	for _, par := range []struct {
+		nombre string
+		tk     string
+	}{
+		{"cliente", tkCliente},
+		{"farmaceutico", tkFarm},
+	} {
+		t.Run("descubrimiento_"+par.nombre, func(t *testing.T) {
+			sesion := conectarClienteTest(t, srv.URL+"/mcp", par.tk)
 			defer sesion.Close()
 
 			tools, err := sesion.ListTools(context.Background(), nil)
 			if err != nil {
-				t.Fatalf("error en ListTools: %v", err)
+				t.Fatal(err)
 			}
-			if len(tools.Tools) != 1 || tools.Tools[0].Name != "estado_bd" {
-				t.Fatalf("tools inesperadas: %+v", tools.Tools)
+			var nombres []string
+			for _, tool := range tools.Tools {
+				nombres = append(nombres, tool.Name)
+			}
+			slices.Sort(nombres)
+			esperado := "consultar,describir_vista,listar_vistas"
+			if strings.Join(nombres, ",") != esperado {
+				t.Fatalf("tools = %v, esperaba %s", nombres, esperado)
 			}
 
-			res, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{Name: "estado_bd"})
-			if err != nil {
-				t.Fatalf("error en CallTool: %v", err)
-			}
-			if res.IsError {
-				t.Fatalf("tool devolvió error: %+v", res.Content)
-			}
-			texto, ok := res.Content[0].(*mcp.TextContent)
-			if !ok || !strings.Contains(texto.Text, r.rol) {
-				t.Fatalf("contenido inesperado: %+v", res.Content)
+			// explicar_consulta debe fallar si un no-gerente intenta llamarla directo
+			if _, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+				Name:      "explicar_consulta",
+				Arguments: map[string]any{"sql": "SELECT 1"},
+			}); err == nil {
+				t.Fatalf("esperaba rechazo al invocar explicar_consulta con rol %s", par.nombre)
 			}
 		})
 	}
+
+	// Gerente: 4 tools, 2 resources, 1 prompt
+	t.Run("capacidades_gerente", func(t *testing.T) {
+		sesion := conectarClienteTest(t, srv.URL+"/mcp", tkGerente)
+		defer sesion.Close()
+
+		tools, err := sesion.ListTools(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var nombres []string
+		for _, tool := range tools.Tools {
+			nombres = append(nombres, tool.Name)
+		}
+		slices.Sort(nombres)
+		if strings.Join(nombres, ",") != "consultar,describir_vista,explicar_consulta,listar_vistas" {
+			t.Fatalf("tools gerente = %v", nombres)
+		}
+
+		resFijos, err := sesion.ListResources(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(resFijos.Resources) != 1 || resFijos.Resources[0].URI != "bd://vistas" {
+			t.Fatalf("resources = %+v", resFijos.Resources)
+		}
+
+		plantillas, err := sesion.ListResourceTemplates(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(plantillas.ResourceTemplates) != 1 || plantillas.ResourceTemplates[0].URITemplate != "bd://vistas/{nombre}" {
+			t.Fatalf("templates = %+v", plantillas.ResourceTemplates)
+		}
+
+		prompts, err := sesion.ListPrompts(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(prompts.Prompts) != 1 || prompts.Prompts[0].Name != "pregunta_a_sql" {
+			t.Fatalf("prompts = %+v", prompts.Prompts)
+		}
+
+		leido, err := sesion.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "bd://vistas"})
+		if err != nil || !strings.Contains(leido.Contents[0].Text, "v_catalogo_publico") {
+			t.Fatalf("ReadResource bd://vistas falló: %v", err)
+		}
+
+		leidoDet, err := sesion.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "bd://vistas/v_catalogo_publico"})
+		if err != nil || !strings.Contains(leidoDet.Contents[0].Text, "ConsultaEjemplo") && !strings.Contains(leidoDet.Contents[0].Text, "consulta_ejemplo") {
+			t.Fatalf("ReadResource plantilla falló: %v", err)
+		}
+
+		promptRes, err := sesion.GetPrompt(context.Background(), &mcp.GetPromptParams{
+			Name:      "pregunta_a_sql",
+			Arguments: map[string]string{"pregunta": "¿Cuánto cuesta la Aspirina?"},
+		})
+		if err != nil || len(promptRes.Messages) != 1 {
+			t.Fatalf("GetPrompt falló: %v", err)
+		}
+
+		planRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "explicar_consulta",
+			Arguments: map[string]any{"sql": "SELECT * FROM farmacia.producto"},
+		})
+		if err != nil || planRes.IsError {
+			t.Fatalf("explicar_consulta falló: %v", err)
+		}
+
+		// Rechaza DELETE en consultar
+		delRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "consultar",
+			Arguments: map[string]any{"sql": "DELETE FROM farmacia.venta"},
+		})
+		if err == nil && !delRes.IsError {
+			t.Fatalf("consultar debió rechazar DELETE")
+		}
+	})
 }
 
-func TestPoolsPorRol_PostgreSQLReal(t *testing.T) {
+func TestIntegracionPostgreSQLReal_RolesVistasYConsultas(t *testing.T) {
 	pwCliente := os.Getenv("ROBOTIN_CLIENTE_PASSWORD")
 	pwFarm := os.Getenv("ROBOTIN_FARMACEUTICO_PASSWORD")
 	pwGerente := os.Getenv("ROBOTIN_GERENTE_PASSWORD")
@@ -271,54 +399,121 @@ func TestPoolsPorRol_PostgreSQLReal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(CrearHandler(val, pools))
+	srv := httptest.NewServer(CrearHandler(val, db.NuevoConsultor(pools)))
 	defer srv.Close()
 
-	esperados := []struct {
-		rol       string
-		usuarioBD string
-		claims    map[string]any
-	}{
-		{
-			rol:       "cliente",
-			usuarioBD: "robotin_cliente",
-			claims:    map[string]any{"rol": "cliente", "user_id": "4", "cliente_id": 15, "sucursal_id": nil, "exp": time.Now().Unix() + 300},
-		},
-		{
-			rol:       "farmaceutico",
-			usuarioBD: "robotin_farmaceutico",
-			claims:    map[string]any{"rol": "farmaceutico", "user_id": "svc:medicina", "cliente_id": nil, "sucursal_id": nil, "servicio": "medicina", "exp": time.Now().Unix() + 300},
-		},
-		{
-			rol:       "gerente",
-			usuarioBD: "robotin_gerente",
-			claims:    map[string]any{"rol": "gerente", "user_id": "svc:marketing", "cliente_id": nil, "sucursal_id": nil, "servicio": "marketing", "exp": time.Now().Unix() + 300},
-		},
-	}
+	// 1) Cliente: solo v_catalogo_publico, sin ventas/costos, ni fuga de DSN en errores
+	t.Run("cliente_postgresql_real", func(t *testing.T) {
+		tk := firmarTokenTest(t, "HS256", map[string]any{
+			"rol": "cliente", "user_id": "4", "cliente_id": 15, "sucursal_id": nil, "exp": time.Now().Unix() + 300,
+		}, secretoTest)
+		sesion := conectarClienteTest(t, srv.URL+"/mcp", tk)
+		defer sesion.Close()
 
-	for _, c := range esperados {
-		t.Run(c.rol, func(t *testing.T) {
-			tk := firmarTokenTest(t, "HS256", c.claims, secretoTest)
-			cliente := mcp.NewClient(&mcp.Implementation{Name: "pg-test-client", Version: "1.0.0"}, nil)
-			transporte := &mcp.StreamableClientTransport{
-				Endpoint:             srv.URL + "/mcp",
-				HTTPClient:           &http.Client{Transport: transporteBearer{token: tk}},
-				DisableStandaloneSSE: true,
-			}
-			sesion, err := cliente.Connect(context.Background(), transporte, nil)
-			if err != nil {
-				t.Fatalf("error conectando: %v", err)
-			}
-			defer sesion.Close()
+		vistasRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{Name: "listar_vistas"})
+		if err != nil || vistasRes.IsError {
+			t.Fatalf("listar_vistas cliente falló: %v", err)
+		}
+		var lv salidaListarVistas
+		if err := json.Unmarshal([]byte(vistasRes.Content[0].(*mcp.TextContent).Text), &lv); err != nil {
+			t.Fatal(err)
+		}
+		if len(lv.Vistas) != 1 || lv.Vistas[0].Nombre != "v_catalogo_publico" {
+			t.Fatalf("vistas de cliente = %+v, esperaba solo v_catalogo_publico", lv.Vistas)
+		}
 
-			res, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{Name: "estado_bd"})
-			if err != nil {
-				t.Fatalf("error llamando estado_bd: %v", err)
-			}
-			texto := res.Content[0].(*mcp.TextContent).Text
-			if !strings.Contains(texto, c.usuarioBD) {
-				t.Fatalf("esperaba usuario_bd %q en %q", c.usuarioBD, texto)
-			}
+		consRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "consultar",
+			Arguments: map[string]any{"sql": "SELECT producto_id, nombre, precio_venta, disponible FROM farmacia.v_catalogo_publico ORDER BY producto_id", "limite": 3},
 		})
-	}
+		if err != nil || consRes.IsError {
+			t.Fatalf("consultar catálogo público falló: %v", err)
+		}
+		var qc db.ResultadoConsulta
+		if err := json.Unmarshal([]byte(consRes.Content[0].(*mcp.TextContent).Text), &qc); err != nil {
+			t.Fatal(err)
+		}
+		if qc.NumFilas != 3 || !qc.Truncado || qc.LimiteAplicado != 3 {
+			t.Fatalf("resultado inesperado: %+v", qc)
+		}
+		if _, esNumero := qc.Filas[0]["precio_venta"].(float64); !esNumero {
+			t.Fatalf("esperaba precio_venta numérico en JSON, obtenido %T", qc.Filas[0]["precio_venta"])
+		}
+
+		// Intento de leer venta como cliente -> PostgreSQL lo rechaza sin filtrar contraseña ni DSN
+		ventaRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "consultar",
+			Arguments: map[string]any{"sql": "SELECT * FROM farmacia.venta LIMIT 1"},
+		})
+		if err == nil && !ventaRes.IsError {
+			t.Fatalf("cliente pudo consultar farmacia.venta")
+		}
+		if ventaRes != nil && len(ventaRes.Content) > 0 {
+			msg := ventaRes.Content[0].(*mcp.TextContent).Text
+			if strings.Contains(msg, pwCliente) || strings.Contains(msg, "postgres://") {
+				t.Fatalf("el error filtró credenciales: %s", msg)
+			}
+		}
+	})
+
+	// 2) Farmacéutico (token de servicio Medicina): lee inventario actual, no lee ventas
+	t.Run("farmaceutico_svc_medicina_postgresql_real", func(t *testing.T) {
+		tk := firmarTokenTest(t, "HS256", map[string]any{
+			"rol": "farmaceutico", "user_id": "svc:medicina", "cliente_id": nil, "sucursal_id": nil, "servicio": "medicina", "exp": time.Now().Unix() + 300,
+		}, secretoTest)
+		sesion := conectarClienteTest(t, srv.URL+"/mcp", tk)
+		defer sesion.Close()
+
+		res, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "consultar",
+			Arguments: map[string]any{"sql": "SELECT producto, sucursal, existencias FROM farmacia.v_inventario_actual ORDER BY producto_id, sucursal_id", "limite": 999},
+		})
+		if err != nil || res.IsError {
+			t.Fatalf("consultar v_inventario_actual falló: %v", err)
+		}
+		var qc db.ResultadoConsulta
+		_ = json.Unmarshal([]byte(res.Content[0].(*mcp.TextContent).Text), &qc)
+		if qc.LimiteAplicado != 500 || qc.NumFilas == 0 {
+			t.Fatalf("esperaba límite máximo 500 y filas > 0, obtenido %+v", qc)
+		}
+
+		ventaRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "consultar",
+			Arguments: map[string]any{"sql": "SELECT * FROM farmacia.venta LIMIT 1"},
+		})
+		if err == nil && !ventaRes.IsError {
+			t.Fatalf("farmacéutico pudo leer ventas")
+		}
+	})
+
+	// 3) Gerente (token de servicio Marketing): explicar_consulta sin ANALYZE, lectura de ventas, usuario_app bloqueada
+	t.Run("gerente_svc_marketing_postgresql_real", func(t *testing.T) {
+		tk := firmarTokenTest(t, "HS256", map[string]any{
+			"rol": "gerente", "user_id": "svc:marketing", "cliente_id": nil, "sucursal_id": nil, "servicio": "marketing", "exp": time.Now().Unix() + 300,
+		}, secretoTest)
+		sesion := conectarClienteTest(t, srv.URL+"/mcp", tk)
+		defer sesion.Close()
+
+		planRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "explicar_consulta",
+			Arguments: map[string]any{"sql": "SELECT COUNT(*) FROM farmacia.venta"},
+		})
+		if err != nil || planRes.IsError {
+			t.Fatalf("explicar_consulta gerente falló: %v", err)
+		}
+		var plan db.ResultadoPlan
+		_ = json.Unmarshal([]byte(planRes.Content[0].(*mcp.TextContent).Text), &plan)
+		if len(plan.Plan) == 0 || !strings.HasPrefix(plan.SQLEjecutado, "EXPLAIN (FORMAT TEXT)") {
+			t.Fatalf("plan inesperado: %+v", plan)
+		}
+
+		// usuario_app bloqueada incluso para gerente
+		authRes, err := sesion.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "consultar",
+			Arguments: map[string]any{"sql": "SELECT * FROM farmacia.usuario_app"},
+		})
+		if err == nil && !authRes.IsError {
+			t.Fatalf("gerente pudo leer usuario_app")
+		}
+	})
 }
