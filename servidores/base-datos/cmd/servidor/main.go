@@ -46,7 +46,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              direccion,
-		Handler:           mcpserver.CrearHandler(validador, pools),
+		Handler:           mcpserver.CrearHandler(validador, db.NuevoConsultor(pools)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
