@@ -22,3 +22,18 @@ services:
       farmacia:
         condition: service_healthy
     restart: unless-stopped
+
+  mcp-marketing:
+    build: ../../servidores/marketing
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET}
+      ORIGINS_PERMITIDOS: ${ORIGINS_PERMITIDOS:-}
+      MCP_BASE_DATOS_URL: http://mcp-base-datos:8004/mcp
+      MODELS_DIR: /app/models
+    ports:
+      - "${MARKETING_BIND_HOST:-127.0.0.1}:8003:8003"
+    volumes:
+      - ../../models:/app/models:ro
+    depends_on:
+      - mcp-base-datos
+    restart: unless-stopped
