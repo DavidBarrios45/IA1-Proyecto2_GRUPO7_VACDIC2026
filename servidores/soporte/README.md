@@ -37,6 +37,10 @@ internal/servidor/      arma el servidor MCP y registra las capacidades
   con un comando para reindexar. Vive en `internal/indice/` y `cmd/reindexar/`.
 - **Tools, resources y prompts (T3.4, #28):** las 4 tools, los 3 resources y los 2
   prompts del enunciado (módulo 3) que consultan este índice. Ver abajo.
+- **Pruebas y CI (T3.5, #29):** `go test` con cliente MCP real (sin LLM), incluidos los
+  rechazos `401`/`403`. El motor RAG se inyecta como un doble (`motorFalso`), así que las
+  4 tools, los 3 resources y los 2 prompts se ejercitan por un cliente MCP real **sin
+  Ollama ni índice en disco**; por eso esas pruebas también corren en el runner de CI.
 
 ## Capacidades MCP (tools, resources, prompts)
 
@@ -116,14 +120,17 @@ Todo es configurable sin tocar código (los flags del comando tienen prioridad):
 ### Reindexar (con un comando)
 
 Requiere Ollama corriendo con el modelo descargado (`ollama pull nomic-embed-text`).
-Desde la raíz del repositorio:
+Desde la raíz del repositorio (con `-C` el programa corre dentro de
+`servidores/soporte`, así que la ruta de datos es relativa a esa carpeta):
 
 ```bash
-go -C servidores/soporte run ./cmd/reindexar --datos datos/soporte
+go -C servidores/soporte run ./cmd/reindexar --datos ../../datos/soporte
 
 # En la calificación llega un catálogo nuevo: se apunta a su carpeta y listo.
 go -C servidores/soporte run ./cmd/reindexar --datos /ruta/al/catalogo-nuevo
 ```
+
+El índice queda en `servidores/soporte/.indice/soporte` (ignorado por git).
 
 ## Cómo correrlo en local
 
@@ -150,6 +157,35 @@ go test ./...               # 401/403, conexión MCP real, reindexar solo gerent
 python ../../scripts/generar_token.py --rol cliente --user-id 12 --cliente-id 15
 ```
 
-En MCP Inspector: transporte **Streamable HTTP**, URL `http://localhost:8002/mcp`,
-encabezado `Authorization: Bearer <token>`. Sin token o con el token alterado el
-servidor responde `401`; un token de servicio recibe `403`.
+### Probar a mano en MCP Inspector
+
+1. **Reindexa** (una vez, requiere Ollama): ver «Reindexar» arriba.
+2. **Levanta el servidor** con el `JWT_SECRET` del grupo (ver «Cómo correrlo»); deja la
+   terminal abierta.
+3. **Genera un token** con **el mismo** `JWT_SECRET`:
+   ```bash
+   python scripts/generar_token.py --rol cliente --user-id 12 --cliente-id 15
+   ```
+4. Abre el Inspector (`npx @modelcontextprotocol/inspector`) y agrega el servidor:
+   - **Transport:** `Streamable HTTP` · **URL:** `http://localhost:8002/mcp`.
+   - En **Settings → Custom Headers**, añade **Name** `Authorization`, **Value**
+     `Bearer <token>` (el token `eyJ...`, **no** el secreto). Reconecta (apaga y
+     enciende el switch). Debe quedar **Connected**.
+5. Prueba: `consultar_politica` (cita la fuente), `consultar_precio` (precio exacto o
+   «no lo sé»), `buscar_producto`, y `reindexar_catalogo` con rol cliente (da error:
+   solo gerente). Resources `soporte://indice`, `soporte://documentos`,
+   `soporte://documentos/02_devoluciones.md`. Prompts `atencion_cliente` y `comparar_productos`.
+
+**Errores frecuentes:**
+
+| Síntoma en el Inspector | Causa | Solución |
+|---|---|---|
+| `Dynamic Client Registration rejected (HTTP 404)` (llamadas a `/register` y `/.well-known/oauth-*`) | El servidor respondió `401` y el Inspector intentó OAuth. El `401` es porque el token **no es válido para el servidor** (secreto distinto, o pusiste el secreto en vez del token). | Pon en el header el **token** `eyJ...` (no el secreto) y arranca el servidor con **el mismo** `JWT_SECRET` con que firmaste el token. |
+| `Failed to fetch` | El servidor **no responde** en `:8002` (caído o no relanzado). | Relanza `go run ./cmd/soporte`; comprueba con `curl.exe -i -X POST http://localhost:8002/mcp` (debe dar `401 token_ausente`). |
+| `token_expirado` | El token caducó (~1 h). | Genera uno nuevo y actualiza el header. |
+
+> El **secreto** (`JWT_SECRET`) solo se usa para arrancar el servidor y firmar tokens;
+> nunca viaja en una petición. El **token** (`eyJ...`) es lo que va en
+> `Authorization: Bearer`. Deben haberse firmado y verificado con el mismo secreto.
+>
+> Sin token o con el token alterado el servidor responde `401`; un token de servicio recibe `403`.

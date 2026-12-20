@@ -22,20 +22,49 @@ const secretoPrueba = "secreto-local-de-pruebas-no-operativo"
 // un índice en disco, para probar el servidor MCP de forma determinista.
 type motorFalso struct{}
 
-func (motorFalso) BuscarProductos(context.Context, string, int) ([]indice.Resultado, error) {
-	return []indice.Resultado{{Texto: "producto de prueba", Fuente: "catalogo.csv, fila 2", Similitud: 0.9}}, nil
+func (motorFalso) BuscarProductos(_ context.Context, consulta string, _ int) ([]indice.Resultado, error) {
+	// "inexistente" simula que nada supera el umbral: el servidor responde "no lo sé".
+	if strings.Contains(strings.ToLower(consulta), "inexistente") {
+		return []indice.Resultado{}, nil
+	}
+	return []indice.Resultado{{Texto: "Jarabe para la tos", Fuente: "catalogo.csv, fila 2", Similitud: 0.9}}, nil
 }
 func (motorFalso) BuscarPolitica(context.Context, string, int) ([]indice.Resultado, error) {
 	return []indice.Resultado{{Texto: "sección de prueba", Fuente: "02_devoluciones.md, sección «Devoluciones»", Similitud: 0.8}}, nil
 }
-func (motorFalso) Precio(string, string) ([]indice.Producto, error) { return nil, nil }
+func (motorFalso) Precio(producto, _ string) ([]indice.Producto, error) {
+	// Solo "ibuprofeno" existe en el catálogo falso; cualquier otro no se aproxima.
+	if strings.ToLower(producto) != "ibuprofeno" {
+		return nil, nil
+	}
+	return []indice.Producto{{
+		Documento: "catalogo.csv",
+		Fila:      2,
+		Fuente:    "catalogo.csv, fila 2",
+		Campos: map[string]string{
+			indice.ColProducto:     "Ibuprofeno",
+			indice.ColPresentacion: "tabletas 400 mg x 20",
+			indice.ColPrecio:       "25.50",
+		},
+	}}, nil
+}
 func (motorFalso) Reindexar(context.Context, string) (indice.Reporte, error) {
 	return indice.Reporte{Documentos: 1, Fragmentos: 1}, nil
 }
-func (motorFalso) Estado() (indice.Estado, error)          { return indice.Estado{}, nil }
-func (motorFalso) Documentos() ([]indice.Documento, error) { return nil, nil }
-func (motorFalso) Documento(string) (indice.Documento, bool, error) {
-	return indice.Documento{}, false, nil
+func (motorFalso) Estado() (indice.Estado, error) {
+	return indice.Estado{Documentos: 2, Fragmentos: 10, Modelo: "nomic-embed-text", TamanoFragmento: 800, Umbral: 0.65}, nil
+}
+func (motorFalso) Documentos() ([]indice.Documento, error) {
+	return []indice.Documento{
+		{ID: "catalogo.csv", Tipo: "catalogo", MIME: "text/csv"},
+		{ID: "02_devoluciones.md", Tipo: "politica", MIME: "text/markdown"},
+	}, nil
+}
+func (motorFalso) Documento(id string) (indice.Documento, bool, error) {
+	if id != "02_devoluciones.md" {
+		return indice.Documento{}, false, nil
+	}
+	return indice.Documento{ID: id, Tipo: "politica", MIME: "text/markdown", Contenido: "# Devoluciones\nLas devoluciones se aceptan en 8 días."}, true, nil
 }
 
 // firmar crea un token de prueba con el método y los claims indicados.
@@ -286,5 +315,144 @@ func TestConexionMCP(t *testing.T) {
 	}
 	if !strings.Contains(texto, "02_devoluciones.md") {
 		t.Fatalf("texto = %q, se esperaba que citara la fuente 02_devoluciones.md", texto)
+	}
+}
+
+// estructura decodifica la salida estructurada de una tool a un mapa genérico.
+func estructura(t *testing.T, res *mcp.CallToolResult) map[string]any {
+	t.Helper()
+	datos, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		t.Fatalf("marshal structured: %v", err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(datos, &m); err != nil {
+		t.Fatalf("unmarshal structured: %v", err)
+	}
+	return m
+}
+
+// TestCapacidadesPorClienteMCP ejercita por un cliente MCP real las 4 tools (con
+// los caminos "encontrado" y "no lo sé"/encontrado=falso y el precio exacto con su
+// fuente), los 3 resources y los 2 prompts. Usa el motor falso, así que corre en CI
+// sin Ollama ni índice en disco: es la pieza central de la T3.5 (#29) en CI.
+func TestCapacidadesPorClienteMCP(t *testing.T) {
+	servidorHTTP := servidorPrueba(t, nil)
+	defer servidorHTTP.Close()
+	ctx := context.Background()
+	token := firmar(t, secretoPrueba, jwt.SigningMethodHS256, clienteValido())
+	ses := conectar(t, servidorHTTP.URL, token)
+	defer ses.Close()
+
+	// buscar_producto: encuentra y cita la fuente.
+	res, err := ses.CallTool(ctx, &mcp.CallToolParams{Name: "buscar_producto", Arguments: map[string]any{"consulta": "algo para la tos"}})
+	if err != nil {
+		t.Fatalf("buscar_producto: %v", err)
+	}
+	if m := estructura(t, res); m["encontrado"] != true {
+		t.Fatalf("buscar_producto: encontrado=%v, se esperaba true", m["encontrado"])
+	}
+
+	// buscar_producto: "no lo sé" (encontrado=falso) cuando nada supera el umbral.
+	res, err = ses.CallTool(ctx, &mcp.CallToolParams{Name: "buscar_producto", Arguments: map[string]any{"consulta": "producto inexistente"}})
+	if err != nil {
+		t.Fatalf("buscar_producto vacío: %v", err)
+	}
+	if estructura(t, res)["encontrado"] != false {
+		t.Fatal("buscar_producto: se esperaba encontrado=false")
+	}
+
+	// consultar_precio: precio EXACTO del catálogo con su fuente (nunca aproximado).
+	res, err = ses.CallTool(ctx, &mcp.CallToolParams{Name: "consultar_precio", Arguments: map[string]any{"producto": "ibuprofeno"}})
+	if err != nil {
+		t.Fatalf("consultar_precio: %v", err)
+	}
+	m := estructura(t, res)
+	if m["encontrado"] != true {
+		t.Fatal("consultar_precio: se esperaba encontrado=true")
+	}
+	precios, _ := m["precios"].([]any)
+	if len(precios) == 0 {
+		t.Fatal("consultar_precio: sin precios")
+	}
+	p0, _ := precios[0].(map[string]any)
+	if p0["precio"] != "25.50" {
+		t.Fatalf("precio=%v, se esperaba 25.50", p0["precio"])
+	}
+	if fuente, _ := p0["fuente"].(string); fuente == "" {
+		t.Fatal("consultar_precio: falta la fuente")
+	}
+
+	// consultar_precio: no aproxima si el producto no existe.
+	res, err = ses.CallTool(ctx, &mcp.CallToolParams{Name: "consultar_precio", Arguments: map[string]any{"producto": "algo que no existe"}})
+	if err != nil {
+		t.Fatalf("consultar_precio inexistente: %v", err)
+	}
+	if estructura(t, res)["encontrado"] != false {
+		t.Fatal("consultar_precio: se esperaba encontrado=false")
+	}
+
+	// Resources: los 3 URIs (2 fijos + 1 plantilla) deben estar presentes.
+	recs, err := ses.ListResources(ctx, nil)
+	if err != nil {
+		t.Fatalf("list resources: %v", err)
+	}
+	plantillas, err := ses.ListResourceTemplates(ctx, nil)
+	if err != nil {
+		t.Fatalf("list resource templates: %v", err)
+	}
+	uris := map[string]bool{}
+	for _, r := range recs.Resources {
+		uris[r.URI] = true
+	}
+	for _, p := range plantillas.ResourceTemplates {
+		uris[p.URITemplate] = true
+	}
+	for _, u := range []string{"soporte://indice", "soporte://documentos", "soporte://documentos/{id}"} {
+		if !uris[u] {
+			t.Fatalf("falta el resource %q", u)
+		}
+	}
+
+	// Leer soporte://indice: el estado incluye el umbral configurado.
+	ri, err := ses.ReadResource(ctx, &mcp.ReadResourceParams{URI: "soporte://indice"})
+	if err != nil {
+		t.Fatalf("read indice: %v", err)
+	}
+	if len(ri.Contents) == 0 || !strings.Contains(ri.Contents[0].Text, "umbral_similitud") {
+		t.Fatal("soporte://indice: no trae el umbral de similitud")
+	}
+
+	// Leer un documento por la plantilla soporte://documentos/{id}.
+	rd, err := ses.ReadResource(ctx, &mcp.ReadResourceParams{URI: "soporte://documentos/02_devoluciones.md"})
+	if err != nil {
+		t.Fatalf("read documento: %v", err)
+	}
+	if len(rd.Contents) == 0 || !strings.Contains(rd.Contents[0].Text, "Devoluciones") {
+		t.Fatal("soporte://documentos/{id}: contenido inesperado")
+	}
+
+	// Prompts: los 2 presentes; atencion_cliente debe exigir citar y "no lo sé".
+	pr, err := ses.ListPrompts(ctx, nil)
+	if err != nil {
+		t.Fatalf("list prompts: %v", err)
+	}
+	nombres := map[string]bool{}
+	for _, p := range pr.Prompts {
+		nombres[p.Name] = true
+	}
+	if !nombres["atencion_cliente"] || !nombres["comparar_productos"] {
+		t.Fatalf("faltan prompts: %+v", pr.Prompts)
+	}
+	gp, err := ses.GetPrompt(ctx, &mcp.GetPromptParams{Name: "atencion_cliente", Arguments: map[string]string{"pregunta": "¿tienen algo para la tos?"}})
+	if err != nil {
+		t.Fatalf("get prompt: %v", err)
+	}
+	if len(gp.Messages) == 0 {
+		t.Fatal("prompt sin mensajes")
+	}
+	tc, _ := gp.Messages[0].Content.(*mcp.TextContent)
+	if tc == nil || !strings.Contains(tc.Text, "no lo sé") {
+		t.Fatal("atencion_cliente no incluye la regla de «no lo sé»")
 	}
 }
