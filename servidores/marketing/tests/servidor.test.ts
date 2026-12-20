@@ -395,7 +395,7 @@ describe("Servidor MCP Marketing: 8 tools, 5 resources, 3 prompts, roles y artef
     }
   });
 
-  it("rechaza solicitudes sin token, con token alterado o con Origin no permitido", async () => {
+  it("rechaza los casos de token inválido 401, servicio entrante 403, Origin 403 y fallo de cliente MCP", async () => {
     const sinToken = await fetch(urlMarketing, { method: "POST" });
     expect(sinToken.status).toBe(401);
     expect(sinToken.headers.get("www-authenticate")).toBe(
@@ -403,33 +403,154 @@ describe("Servidor MCP Marketing: 8 tools, 5 resources, 3 prompts, roles y artef
     );
     expect(await sinToken.json()).toMatchObject({ error: "token_ausente" });
 
+    const ahora = Math.floor(Date.now() / 1000);
     const valido = firmar({
       rol: "gerente",
       user_id: "1",
       cliente_id: null,
       sucursal_id: null,
-      exp: Math.floor(Date.now() / 1000) + 300,
+      exp: ahora + 300,
     });
     const partes = valido.split(".");
     const firmaAlt =
       (partes[2][0] === "A" ? "B" : "A") + partes[2].slice(1);
     const alterado = `${partes[0]}.${partes[1]}.${firmaAlt}`;
 
-    const respAlterado = await fetch(urlMarketing, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${alterado}` },
-    });
-    expect(respAlterado.status).toBe(401);
-    expect(await respAlterado.json()).toMatchObject({ error: "token_invalido" });
+    const casosRechazo: Array<{
+      nombre: string;
+      authHeader?: string;
+      origin?: string;
+      status: number;
+      error: string;
+    }> = [
+      {
+        nombre: "firma alterada",
+        authHeader: `Bearer ${alterado}`,
+        status: 401,
+        error: "token_invalido",
+      },
+      {
+        nombre: "otro secreto",
+        authHeader: `Bearer ${firmar(
+          {
+            rol: "gerente",
+            user_id: "1",
+            cliente_id: null,
+            sucursal_id: null,
+            exp: ahora + 300,
+          },
+          "HS256",
+          "otro-secreto-invalido-0123456789abc",
+        )}`,
+        status: 401,
+        error: "token_invalido",
+      },
+      {
+        nombre: "alg none",
+        authHeader: `Bearer ${firmar(
+          {
+            rol: "gerente",
+            user_id: "1",
+            cliente_id: null,
+            sucursal_id: null,
+            exp: ahora + 300,
+          },
+          "none",
+        )}`,
+        status: 401,
+        error: "token_invalido",
+      },
+      {
+        nombre: "expirado > 30s",
+        authHeader: `Bearer ${firmar({
+          rol: "gerente",
+          user_id: "1",
+          cliente_id: null,
+          sucursal_id: null,
+          exp: ahora - 35,
+        })}`,
+        status: 401,
+        error: "token_expirado",
+      },
+      {
+        nombre: "cliente sin cliente_id",
+        authHeader: `Bearer ${firmar({
+          rol: "cliente",
+          user_id: "15",
+          cliente_id: null,
+          sucursal_id: null,
+          exp: ahora + 300,
+        })}`,
+        status: 401,
+        error: "token_invalido",
+      },
+      {
+        nombre: "farmaceutico sin sucursal_id",
+        authHeader: `Bearer ${firmar({
+          rol: "farmaceutico",
+          user_id: "3",
+          cliente_id: null,
+          sucursal_id: null,
+          exp: ahora + 300,
+        })}`,
+        status: 401,
+        error: "token_invalido",
+      },
+      {
+        nombre: "gerente con sucursal_id",
+        authHeader: `Bearer ${firmar({
+          rol: "gerente",
+          user_id: "1",
+          cliente_id: null,
+          sucursal_id: 2,
+          exp: ahora + 300,
+        })}`,
+        status: 401,
+        error: "token_invalido",
+      },
+      {
+        nombre: "token de servicio entrante prohibido en :8003",
+        authHeader: `Bearer ${firmar({
+          rol: "gerente",
+          user_id: "svc:marketing",
+          cliente_id: null,
+          sucursal_id: null,
+          servicio: "marketing",
+          exp: ahora + 300,
+        })}`,
+        status: 403,
+        error: "rol_no_permitido",
+      },
+      {
+        nombre: "origin no permitido",
+        origin: "https://otro.local",
+        status: 403,
+        error: "origen_no_permitido",
+      },
+    ];
 
-    const originMalo = await fetch(urlMarketing, {
-      method: "POST",
-      headers: { Origin: "https://otro.local" },
-    });
-    expect(originMalo.status).toBe(403);
-    expect(await originMalo.json()).toMatchObject({
-      error: "origen_no_permitido",
-    });
+    for (const caso of casosRechazo) {
+      const headers: Record<string, string> = {};
+      if (caso.authHeader) {
+        headers.Authorization = caso.authHeader;
+      }
+      if (caso.origin) {
+        headers.Origin = caso.origin;
+      }
+      const resp = await fetch(urlMarketing, { method: "POST", headers });
+      expect(resp.status, caso.nombre).toBe(caso.status);
+      if (caso.status === 401) {
+        expect(resp.headers.get("www-authenticate"), caso.nombre).toBe(
+          'Bearer realm="robotin"',
+        );
+      }
+      expect(await resp.json(), caso.nombre).toMatchObject({
+        error: caso.error,
+      });
+    }
+
+    // Cliente MCP real debe fallar al conectarse con token inválido (401)
+    await expect(conectarCliente(urlMarketing, alterado)).rejects.toThrow();
   });
 
   it("expone solo productos_relacionados a cliente y excluye receta y agotados", async () => {
@@ -464,14 +585,32 @@ describe("Servidor MCP Marketing: 8 tools, 5 resources, 3 prompts, roles y artef
       expect(recs.map((r) => r.producto)).toEqual(["Vitamina C", "Suero oral"]);
       expect(recs.every((r) => !r.requiere_receta && r.disponible)).toBe(true);
 
-      const noPermitida = await cliente.callTool({
-        name: "evaluar_k",
-        arguments: { k_min: 2, k_max: 4 },
-      });
-      expect(noPermitida.isError).toBe(true);
-      expect(
-        (noPermitida.content as Array<{ text: string }>)[0].text,
-      ).toContain("evaluar_k not found");
+      const toolsRestringidas: Array<{ name: string; args: Record<string, unknown> }> = [
+        { name: "evaluar_k", args: { k_min: 2, k_max: 4 } },
+        { name: "segmentar_clientes", args: { k: 2 } },
+        { name: "describir_segmento", args: { segmento_id: 0 } },
+        { name: "segmento_de_cliente", args: { cliente_id: 1 } },
+        { name: "riesgo_abandono", args: { cliente_id: 1 } },
+        { name: "clientes_en_riesgo", args: { n: 5 } },
+        { name: "proponer_campana", args: { segmento_id: 0 } },
+      ];
+      for (const t of toolsRestringidas) {
+        const noPermitida = await cliente.callTool({
+          name: t.name,
+          arguments: t.args,
+        });
+        expect(noPermitida.isError, t.name).toBe(true);
+        expect(
+          (noPermitida.content as Array<{ text: string }>)[0].text,
+        ).toContain(`${t.name} not found`);
+      }
+
+      await expect(
+        cliente.readResource({ uri: "marketing://variables" }),
+      ).rejects.toThrow();
+      await expect(
+        cliente.getPrompt({ name: "explicar_segmentacion" }),
+      ).rejects.toThrow();
     } finally {
       await cliente.close();
     }
@@ -489,6 +628,8 @@ describe("Servidor MCP Marketing: 8 tools, 5 resources, 3 prompts, roles y artef
     try {
       const lista = await farm.listTools();
       expect(lista.tools.map((t) => t.name)).toEqual(["productos_relacionados"]);
+      expect(farm.getServerCapabilities()?.resources).toBeUndefined();
+      expect(farm.getServerCapabilities()?.prompts).toBeUndefined();
 
       const res = await farm.callTool({
         name: "productos_relacionados",
@@ -498,6 +639,15 @@ describe("Servidor MCP Marketing: 8 tools, 5 resources, 3 prompts, roles y artef
       expect(datos.excluidos_por_rol).toBe(0);
       const recs = datos.recomendaciones as Array<{ producto: string }>;
       expect(recs[0].producto).toBe("Amoxicilina");
+
+      const denegada = await farm.callTool({
+        name: "segmentar_clientes",
+        arguments: { k: 2 },
+      });
+      expect(denegada.isError).toBe(true);
+      expect((denegada.content as Array<{ text: string }>)[0].text).toContain(
+        "segmentar_clientes not found",
+      );
     } finally {
       await farm.close();
     }
@@ -564,6 +714,15 @@ describe("Servidor MCP Marketing: 8 tools, 5 resources, 3 prompts, roles y artef
         "Required",
       );
 
+      const segRes3 = parsearTextoTool(
+        await gerente.callTool({
+          name: "segmentar_clientes",
+          arguments: { k: 3 },
+        }),
+      );
+      expect(segRes3.k).toBe(3);
+      expect((segRes3.segmentos as unknown[]).length).toBe(3);
+
       const segRes = parsearTextoTool(
         await gerente.callTool({
           name: "segmentar_clientes",
@@ -621,8 +780,24 @@ describe("Servidor MCP Marketing: 8 tools, 5 resources, 3 prompts, roles y artef
         }),
       );
       expect(listaRiesgo.version).toBe("abandono-v1.0-test");
-      const clientesRiesgo = listaRiesgo.clientes as Array<{ cliente_id: number }>;
+      const clientesRiesgo = listaRiesgo.clientes as Array<{
+        cliente_id: number;
+        segmento_id: number | null;
+      }>;
       expect(clientesRiesgo.map((c) => c.cliente_id).sort()).toEqual([3, 4]);
+
+      const segDoom = clientesRiesgo[0].segmento_id!;
+      const listaFiltrada = parsearTextoTool(
+        await gerente.callTool({
+          name: "clientes_en_riesgo",
+          arguments: { n: 10, segmento_id: segDoom },
+        }),
+      );
+      expect(
+        (listaFiltrada.clientes as Array<{ segmento_id: number }>).every(
+          (c) => c.segmento_id === segDoom,
+        ),
+      ).toBe(true);
 
       // 4) Lectura de los 5 resources y los 3 prompts
       for (const uri of [
