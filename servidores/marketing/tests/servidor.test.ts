@@ -1,6 +1,9 @@
 import { createHmac } from "node:crypto";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -11,6 +14,8 @@ import { ValidadorJWT } from "../src/auth/jwt.js";
 import { MotorClustering } from "../src/clustering/kmeans.js";
 import { ClienteMCPBaseDatos } from "../src/db/bdClient.js";
 import { crearServidorHTTPMarketing } from "../src/mcp/servidor.js";
+import { CargadorModelos } from "../src/models/artifactLoader.js";
+import { construirModeloAbandonoONNX } from "./helpers/onnxFixture.js";
 
 const SECRETO = "secreto-local-de-pruebas-integracion-0123";
 
@@ -30,6 +35,24 @@ function firmar(
   return `${datos}.${firma}`;
 }
 
+async function conectarCliente(url: string, token: string): Promise<Client> {
+  const cliente = new Client({ name: "test-mcp", version: "1.0.0" });
+  const transporte = new StreamableHTTPClientTransport(new URL(url), {
+    requestInit: {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  });
+  await cliente.connect(transporte);
+  return cliente;
+}
+
+function parsearTextoTool(res: Awaited<ReturnType<Client["callTool"]>>) {
+  const texto = (res.content as Array<{ type: string; text: string }>)[0].text;
+  return JSON.parse(texto) as Record<string, unknown>;
+}
+
 async function iniciarStubBD(): Promise<{
   url: string;
   consultasRecibidas: string[];
@@ -43,11 +66,19 @@ async function iniciarStubBD(): Promise<{
       afiliado_lealtad: false,
       recencia_dias: 5,
       frecuencia_compras: 12,
+      frecuencia_total: 12,
+      frecuencia_90d: 4,
+      frecuencia_30d: 2,
       monto_total: 1200,
+      monto_90d: 420,
       ticket_promedio: 100,
+      tendencia_compras_90d: 1,
+      intervalo_promedio_dias: 15,
+      ratio_recencia_intervalo: 0.33,
       uso_promociones_pct: 15,
       descuento_promedio_pct: 4,
       diversidad_categorias: 4,
+      antiguedad_dias: 240,
       categoria_principal: "analgésico",
       sucursal_habitual: "Zona 1",
       sucursal_habitual_id: 1,
@@ -58,11 +89,19 @@ async function iniciarStubBD(): Promise<{
       afiliado_lealtad: true,
       recencia_dias: 8,
       frecuencia_compras: 14,
+      frecuencia_total: 14,
+      frecuencia_90d: 5,
+      frecuencia_30d: 2,
       monto_total: 1450,
+      monto_90d: 510,
       ticket_promedio: 103.57,
+      tendencia_compras_90d: 1,
+      intervalo_promedio_dias: 14,
+      ratio_recencia_intervalo: 0.57,
       uso_promociones_pct: 12,
       descuento_promedio_pct: 3,
       diversidad_categorias: 5,
+      antiguedad_dias: 300,
       categoria_principal: "analgésico",
       sucursal_habitual: "Zona 10",
       sucursal_habitual_id: 2,
@@ -73,11 +112,19 @@ async function iniciarStubBD(): Promise<{
       afiliado_lealtad: true,
       recencia_dias: 95,
       frecuencia_compras: 2,
+      frecuencia_total: 2,
+      frecuencia_90d: 0,
+      frecuencia_30d: 0,
       monto_total: 150,
+      monto_90d: 0,
       ticket_promedio: 75,
+      tendencia_compras_90d: -2,
+      intervalo_promedio_dias: 45,
+      ratio_recencia_intervalo: 2.11,
       uso_promociones_pct: 75,
       descuento_promedio_pct: 22,
       diversidad_categorias: 2,
+      antiguedad_dias: 190,
       categoria_principal: "especialidades",
       sucursal_habitual: "Zona 10",
       sucursal_habitual_id: 2,
@@ -88,14 +135,70 @@ async function iniciarStubBD(): Promise<{
       afiliado_lealtad: true,
       recencia_dias: 110,
       frecuencia_compras: 1,
+      frecuencia_total: 1,
+      frecuencia_90d: 0,
+      frecuencia_30d: 0,
       monto_total: 80,
+      monto_90d: 0,
       ticket_promedio: 80,
+      tendencia_compras_90d: -1,
+      intervalo_promedio_dias: 30,
+      ratio_recencia_intervalo: 3.67,
       uso_promociones_pct: 80,
       descuento_promedio_pct: 25,
       diversidad_categorias: 1,
+      antiguedad_dias: 110,
       categoria_principal: "especialidades",
       sucursal_habitual: "Escuintla",
       sucursal_habitual_id: 4,
+    },
+  ];
+
+  const catalogoProductos = [
+    {
+      producto_id: 1,
+      nombre: "Ibuprofeno",
+      categoria: "analgésico",
+      precio_venta: 18,
+      requiere_receta: false,
+      disponible: true,
+      sucursales_disponibles: "Zona 1, Zona 10",
+    },
+    {
+      producto_id: 2,
+      nombre: "Amoxicilina",
+      categoria: "antibiótico",
+      precio_venta: 45,
+      requiere_receta: true,
+      disponible: true,
+      sucursales_disponibles: "Zona 10",
+    },
+    {
+      producto_id: 3,
+      nombre: "Jarabe antigripal agotado",
+      categoria: "respiratorio",
+      precio_venta: 32,
+      requiere_receta: false,
+      disponible: false,
+      sucursales_disponibles: "",
+    },
+    {
+      producto_id: 4,
+      nombre: "Vitamina C",
+      categoria: "vitaminas",
+      precio_venta: 25,
+      requiere_receta: false,
+      disponible: true,
+      sucursales_disponibles: "Zona 1",
+    },
+    {
+      producto_id: 5,
+      nombre: "Suero oral",
+      categoria: "hidratación",
+      precio_venta: 15,
+      requiere_receta: false,
+      disponible: true,
+      sucursales_disponibles: "Zona 1, Escuintla",
     },
   ];
 
@@ -131,17 +234,24 @@ async function iniciarStubBD(): Promise<{
       async ({ sql }) => {
         consultasRecibidas.push(sql);
         const esFechaMax = sql.includes("fecha_maxima");
+        const esCatalogo = sql.includes("v_catalogo_publico");
         const respuesta = esFechaMax
           ? {
               columnas: ["fecha_maxima"],
               filas: [{ fecha_maxima: "2026-11-30" }],
               num_filas: 1,
             }
-          : {
-              columnas: Object.keys(filasClientes[0]),
-              filas: filasClientes,
-              num_filas: filasClientes.length,
-            };
+          : esCatalogo
+            ? {
+                columnas: Object.keys(catalogoProductos[0]),
+                filas: catalogoProductos,
+                num_filas: catalogoProductos.length,
+              }
+            : {
+                columnas: Object.keys(filasClientes[0]),
+                filas: filasClientes,
+                num_filas: filasClientes.length,
+              };
         return {
           content: [{ type: "text", text: JSON.stringify(respuesta) }],
         };
@@ -165,19 +275,107 @@ async function iniciarStubBD(): Promise<{
   };
 }
 
-describe("Servidor MCP Marketing y cliente MCP hacia Base de datos", () => {
+describe("Servidor MCP Marketing: 8 tools, 5 resources, 3 prompts, roles y artefactos ONNX/JSON", () => {
+  let tmpModelsDir: string;
   let stubBD: Awaited<ReturnType<typeof iniciarStubBD>>;
   let srvMarketing: Server;
   let urlMarketing: string;
   let motor: MotorClustering;
 
   beforeAll(async () => {
+    tmpModelsDir = await mkdtemp(join(tmpdir(), "marketing-models-"));
+    await mkdir(join(tmpModelsDir, "abandono"), { recursive: true });
+    await mkdir(join(tmpModelsDir, "reglas"), { recursive: true });
+
+    await writeFile(
+      join(tmpModelsDir, "abandono", "modelo.onnx"),
+      construirModeloAbandonoONNX(),
+    );
+    await writeFile(
+      join(tmpModelsDir, "abandono", "metrics.json"),
+      JSON.stringify({
+        version: "abandono-v1.0-test",
+        fecha_corte: "2026-10-01",
+        horizonte_dias: 60,
+        clasificador: "regresion_logistica_onnx",
+        umbral: 0.5,
+        metricas: {
+          precision: 0.84,
+          recall: 0.81,
+          f1: 0.82,
+          roc_auc: 0.89,
+        },
+        matriz_confusion: [
+          [42, 6],
+          [5, 22],
+        ],
+        variables_entrada: [
+          "recencia_dias",
+          "frecuencia_compras",
+          "monto_total",
+        ],
+      }),
+    );
+
+    await writeFile(
+      join(tmpModelsDir, "reglas", "metrics.json"),
+      JSON.stringify({
+        version: "reglas-v1.0-test",
+        fecha_corte: "2026-11-30",
+        algoritmo: "apriori",
+        soporte_min: 0.02,
+        confianza_min: 0.3,
+        tasa_acierto_top5: 0.62,
+        linea_base_mas_vendidos: 0.38,
+      }),
+    );
+    await writeFile(
+      join(tmpModelsDir, "reglas", "reglas.json"),
+      JSON.stringify([
+        {
+          antecedente: ["Ibuprofeno"],
+          consecuente: ["Amoxicilina"],
+          soporte: 0.12,
+          confianza: 0.8,
+          lift: 3.9,
+        },
+        {
+          antecedente: ["Ibuprofeno"],
+          consecuente: ["Jarabe antigripal agotado"],
+          soporte: 0.1,
+          confianza: 0.72,
+          lift: 3.2,
+        },
+        {
+          antecedente: ["Ibuprofeno"],
+          consecuente: ["Vitamina C"],
+          soporte: 0.15,
+          confianza: 0.68,
+          lift: 2.5,
+        },
+        {
+          antecedente: ["Ibuprofeno"],
+          consecuente: ["Suero oral"],
+          soporte: 0.09,
+          confianza: 0.55,
+          lift: 1.9,
+        },
+      ]),
+    );
+
     stubBD = await iniciarStubBD();
     const bdClient = new ClienteMCPBaseDatos(stubBD.url, SECRETO);
     motor = new MotorClustering(bdClient);
+    const modelos = new CargadorModelos(tmpModelsDir);
+    await modelos.cargarAlInicio();
 
     const validador = new ValidadorJWT(SECRETO, ["https://inspector.local"]);
-    srvMarketing = crearServidorHTTPMarketing({ validador, motor });
+    srvMarketing = crearServidorHTTPMarketing({
+      validador,
+      motor,
+      fuente: bdClient,
+      modelos,
+    });
     await new Promise<void>((resolve) =>
       srvMarketing.listen(0, "127.0.0.1", resolve),
     );
@@ -186,8 +384,15 @@ describe("Servidor MCP Marketing y cliente MCP hacia Base de datos", () => {
   });
 
   afterAll(async () => {
-    await new Promise<void>((resolve) => srvMarketing.close(() => resolve()));
-    await stubBD.cerrar();
+    if (srvMarketing) {
+      await new Promise<void>((resolve) => srvMarketing.close(() => resolve()));
+    }
+    if (stubBD) {
+      await stubBD.cerrar();
+    }
+    if (tmpModelsDir) {
+      await rm(tmpModelsDir, { recursive: true, force: true });
+    }
   });
 
   it("rechaza solicitudes sin token, con token alterado o con Origin no permitido", async () => {
@@ -227,61 +432,278 @@ describe("Servidor MCP Marketing y cliente MCP hacia Base de datos", () => {
     });
   });
 
-  it("conecta con cliente MCP oficial por Streamable HTTP y ejecuta estado_marketing", async () => {
-    const tokenGerente = firmar({
+  it("expone solo productos_relacionados a cliente y excluye receta y agotados", async () => {
+    const tkCliente = firmar({
+      rol: "cliente",
+      user_id: "15",
+      cliente_id: 15,
+      sucursal_id: null,
+      exp: Math.floor(Date.now() / 1000) + 300,
+    });
+    const cliente = await conectarCliente(urlMarketing, tkCliente);
+    try {
+      const lista = await cliente.listTools();
+      expect(lista.tools.map((t) => t.name)).toEqual(["productos_relacionados"]);
+      expect(cliente.getServerCapabilities()?.resources).toBeUndefined();
+      expect(cliente.getServerCapabilities()?.prompts).toBeUndefined();
+
+      const res = await cliente.callTool({
+        name: "productos_relacionados",
+        arguments: { producto: "ibuprofeno", n: 5 },
+      });
+      const datos = parsearTextoTool(res);
+      expect(datos.version).toBe("reglas-v1.0-test");
+      expect(datos.fecha_corte).toBe("2026-11-30");
+      expect(datos.excluidos_por_rol).toBe(2);
+
+      const recs = datos.recomendaciones as Array<{
+        producto: string;
+        requiere_receta: boolean;
+        disponible: boolean;
+      }>;
+      expect(recs.map((r) => r.producto)).toEqual(["Vitamina C", "Suero oral"]);
+      expect(recs.every((r) => !r.requiere_receta && r.disponible)).toBe(true);
+
+      const noPermitida = await cliente.callTool({
+        name: "evaluar_k",
+        arguments: { k_min: 2, k_max: 4 },
+      });
+      expect(noPermitida.isError).toBe(true);
+      expect(
+        (noPermitida.content as Array<{ text: string }>)[0].text,
+      ).toContain("evaluar_k not found");
+    } finally {
+      await cliente.close();
+    }
+  });
+
+  it("expone solo productos_relacionados a farmaceutico sin ocultar productos con receta", async () => {
+    const tkFarm = firmar({
+      rol: "farmaceutico",
+      user_id: "3",
+      cliente_id: null,
+      sucursal_id: 1,
+      exp: Math.floor(Date.now() / 1000) + 300,
+    });
+    const farm = await conectarCliente(urlMarketing, tkFarm);
+    try {
+      const lista = await farm.listTools();
+      expect(lista.tools.map((t) => t.name)).toEqual(["productos_relacionados"]);
+
+      const res = await farm.callTool({
+        name: "productos_relacionados",
+        arguments: { producto: "Ibuprofeno", n: 2 },
+      });
+      const datos = parsearTextoTool(res);
+      expect(datos.excluidos_por_rol).toBe(0);
+      const recs = datos.recomendaciones as Array<{ producto: string }>;
+      expect(recs[0].producto).toBe("Amoxicilina");
+    } finally {
+      await farm.close();
+    }
+  });
+
+  it("expone las 8 tools, 5 resources y 3 prompts al gerente y ejecuta ONNX + K-means dinámico", async () => {
+    const tkGerente = firmar({
       rol: "gerente",
       user_id: "1",
       cliente_id: null,
       sucursal_id: null,
       exp: Math.floor(Date.now() / 1000) + 300,
     });
-
-    const cliente = new Client({ name: "test-mcp", version: "1.0.0" });
-    const transporte = new StreamableHTTPClientTransport(new URL(urlMarketing), {
-      requestInit: {
-        headers: {
-          Authorization: `Bearer ${tokenGerente}`,
-        },
-      },
-    });
-
-    await cliente.connect(transporte);
+    const gerente = await conectarCliente(urlMarketing, tkGerente);
     try {
-      const lista = await cliente.listTools();
-      expect(lista.tools.map((t) => t.name)).toEqual(["estado_marketing"]);
+      const tools = await gerente.listTools();
+      expect(tools.tools.map((t) => t.name).sort()).toEqual([
+        "clientes_en_riesgo",
+        "describir_segmento",
+        "evaluar_k",
+        "productos_relacionados",
+        "proponer_campana",
+        "riesgo_abandono",
+        "segmentar_clientes",
+        "segmento_de_cliente",
+      ]);
 
-      const res = await cliente.callTool({
-        name: "estado_marketing",
+      const resources = await gerente.listResources();
+      expect(resources.resources.map((r) => r.uri).sort()).toEqual([
+        "marketing://modelos/abandono",
+        "marketing://reglas-asociacion",
+        "marketing://segmentacion/actual",
+        "marketing://variables",
+      ]);
+
+      const templates = await gerente.listResourceTemplates();
+      expect(templates.resourceTemplates.map((t) => t.uriTemplate)).toEqual([
+        "marketing://segmentos/{id}",
+      ]);
+
+      const prompts = await gerente.listPrompts();
+      expect(prompts.prompts.map((p) => p.name).sort()).toEqual([
+        "explicar_segmentacion",
+        "plan_de_campanas",
+        "plan_de_retencion",
+      ]);
+
+      // 1) evaluar_k y segmentar_clientes con k dinámico
+      const evalRes = parsearTextoTool(
+        await gerente.callTool({
+          name: "evaluar_k",
+          arguments: { k_min: 2, k_max: 3 },
+        }),
+      );
+      expect(evalRes.k_sugerido).toBe(2);
+
+      // segmentar_clientes sin k debe fallar validación de esquema
+      const sinK = await gerente.callTool({
+        name: "segmentar_clientes",
         arguments: {},
       });
-      const texto = (res.content as Array<{ type: string; text: string }>)[0]
-        .text;
-      expect(JSON.parse(texto)).toEqual({
-        estado: "Marketing disponible",
-        rol: "gerente",
+      expect(sinK.isError).toBe(true);
+      expect((sinK.content as Array<{ text: string }>)[0].text).toContain(
+        "Required",
+      );
+
+      const segRes = parsearTextoTool(
+        await gerente.callTool({
+          name: "segmentar_clientes",
+          arguments: { k: 2 },
+        }),
+      );
+      expect(segRes.k).toBe(2);
+      expect((segRes.segmentos as unknown[]).length).toBe(2);
+
+      // 2) describir_segmento, segmento_de_cliente y proponer_campana
+      const descRes = parsearTextoTool(
+        await gerente.callTool({
+          name: "describir_segmento",
+          arguments: { segmento_id: 0 },
+        }),
+      );
+      expect(descRes.segmento_id).toBe(0);
+
+      const asigRes = parsearTextoTool(
+        await gerente.callTool({
+          name: "segmento_de_cliente",
+          arguments: { cliente_id: 3 },
+        }),
+      );
+      expect(asigRes.cliente_id).toBe(3);
+
+      const campRes = parsearTextoTool(
+        await gerente.callTool({
+          name: "proponer_campana",
+          arguments: { segmento_id: 0, objetivo: "Retención de clientes" },
+        }),
+      );
+      expect(campRes.objetivo).toBe("Retención de clientes");
+      expect((campRes.productos_sugeridos as string[]).length).toBeGreaterThan(0);
+
+      // 3) Inferencia ONNX real con riesgo_abandono y clientes_en_riesgo
+      const riesgoDoom = parsearTextoTool(
+        await gerente.callTool({
+          name: "riesgo_abandono",
+          arguments: { cliente_id: 3 },
+        }),
+      );
+      expect(riesgoDoom.version).toBe("abandono-v1.0-test");
+      expect(riesgoDoom.fecha_corte).toBe("2026-10-01");
+      expect(riesgoDoom.en_riesgo).toBe(true);
+      expect(Number(riesgoDoom.probabilidad_abandono)).toBeGreaterThan(0.5);
+      expect(
+        (riesgoDoom.variables_mas_influyentes as unknown[]).length,
+      ).toBeGreaterThan(0);
+
+      const listaRiesgo = parsearTextoTool(
+        await gerente.callTool({
+          name: "clientes_en_riesgo",
+          arguments: { n: 10 },
+        }),
+      );
+      expect(listaRiesgo.version).toBe("abandono-v1.0-test");
+      const clientesRiesgo = listaRiesgo.clientes as Array<{ cliente_id: number }>;
+      expect(clientesRiesgo.map((c) => c.cliente_id).sort()).toEqual([3, 4]);
+
+      // 4) Lectura de los 5 resources y los 3 prompts
+      for (const uri of [
+        "marketing://variables",
+        "marketing://segmentacion/actual",
+        "marketing://segmentos/0",
+        "marketing://modelos/abandono",
+        "marketing://reglas-asociacion",
+      ]) {
+        const readRes = await gerente.readResource({ uri });
+        expect(readRes.contents.length).toBe(1);
+        expect(() =>
+          JSON.parse((readRes.contents[0] as { text: string }).text),
+        ).not.toThrow();
+      }
+
+      const p1 = await gerente.getPrompt({
+        name: "plan_de_campanas",
+        arguments: { mes: "enero" },
       });
+      expect(p1.messages[0].content.text).toContain("enero");
+
+      const p2 = await gerente.getPrompt({ name: "explicar_segmentacion" });
+      expect(p2.messages[0].content.text).toContain("marketing://segmentacion/actual");
+
+      const p3 = await gerente.getPrompt({
+        name: "plan_de_retencion",
+        arguments: { segmento_id: "0" },
+      });
+      expect(p3.messages[0].content.text).toContain("segmento 0");
     } finally {
-      await cliente.close();
+      await gerente.close();
     }
   });
 
-  it("obtiene variables por cliente vía MCP (:8004) con token de servicio y ejecuta K-means", async () => {
-    const evaluacion = await motor.evaluarK(2, 3);
-    expect(stubBD.consultasRecibidas.length).toBeGreaterThanOrEqual(2);
-    expect(evaluacion.fecha_referencia).toBe("2026-11-30");
-    expect(evaluacion.total_clientes).toBe(4);
-    expect(evaluacion.k_sugerido).toBe(2);
+  it("arranca sin errores cuando models/ aún no tiene artefactos e informa estado pendiente", async () => {
+    const dirVacio = await mkdtemp(join(tmpdir(), "marketing-vacio-"));
+    try {
+      const modelosVacios = new CargadorModelos(dirVacio);
+      await modelosVacios.cargarAlInicio();
 
-    const seg = await motor.segmentarClientes(evaluacion.k_sugerido);
-    expect(seg.segmentos).toHaveLength(2);
-    expect(motor.segmentoDeCliente(1).segmento_id).toBe(
-      motor.segmentoDeCliente(2).segmento_id,
-    );
-    expect(motor.segmentoDeCliente(3).segmento_id).toBe(
-      motor.segmentoDeCliente(4).segmento_id,
-    );
-    expect(motor.segmentoDeCliente(1).segmento_id).not.toBe(
-      motor.segmentoDeCliente(3).segmento_id,
-    );
+      const validador = new ValidadorJWT(SECRETO, []);
+      const srv = crearServidorHTTPMarketing({
+        validador,
+        motor,
+        fuente: new ClienteMCPBaseDatos(stubBD.url, SECRETO),
+        modelos: modelosVacios,
+      });
+      await new Promise<void>((resolve) => srv.listen(0, "127.0.0.1", resolve));
+      const addr = srv.address() as AddressInfo;
+      const tkGerente = firmar({
+        rol: "gerente",
+        user_id: "1",
+        cliente_id: null,
+        sucursal_id: null,
+        exp: Math.floor(Date.now() / 1000) + 300,
+      });
+      const cli = await conectarCliente(
+        `http://127.0.0.1:${addr.port}/mcp`,
+        tkGerente,
+      );
+      try {
+        const resModelo = await cli.readResource({
+          uri: "marketing://modelos/abandono",
+        });
+        const ficha = JSON.parse(
+          (resModelo.contents[0] as { text: string }).text,
+        ) as { disponible: boolean };
+        expect(ficha.disponible).toBe(false);
+
+        const riesgoErr = await cli.callTool({
+          name: "riesgo_abandono",
+          arguments: { cliente_id: 1 },
+        });
+        expect(riesgoErr.isError).toBe(true);
+      } finally {
+        await cli.close();
+        await new Promise<void>((resolve) => srv.close(() => resolve()));
+      }
+    } finally {
+      await rm(dirVacio, { recursive: true, force: true });
+    }
   });
 });
