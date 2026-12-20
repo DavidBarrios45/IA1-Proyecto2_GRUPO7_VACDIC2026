@@ -8,7 +8,7 @@ prompts solo consultan el motor a través del puente janus (src/motor.py).
 
 import json
 import os
-from typing import Any, Callable, Optional
+from typing import Any, Awaitable, Callable, Optional
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
@@ -46,30 +46,68 @@ def _consulta(
     return consulta
 
 
-def _inventario_no_conectado(medicamento: str, sucursal_id: Optional[int]) -> dict:
-    """Respuesta por defecto de revisar_existencias mientras no se inyecta el
-    cliente MCP del servidor de Base de datos (eso llega en T3.2, issue #26)."""
+async def _inventario_no_conectado(medicamento: str, sucursal_id: Optional[int]) -> dict:
+    """Respuesta por defecto de revisar_existencias cuando no se inyecta ni se
+    configura el cliente MCP del servidor de Base de datos (p. ej. en pruebas sin
+    BD_URL). Permite ejecutar Medicina sin depender de otro servidor del equipo."""
     return {
         "medicamento": medicamento,
         "sucursal_id": sucursal_id,
         "disponible": None,
         "mensaje": (
             "La verificación de existencias consulta al servidor de Base de datos "
-            "(:8004) con token de servicio; esa conexión se habilita en la tarea "
-            "T3.2 (#26)."
+            "(:8004) con token de servicio; configura BD_URL y JWT_SECRET para "
+            "habilitar la conexión."
         ),
     }
+
+
+# Rangos admisibles de los datos del paciente. Rechazar entradas fuera de rango
+# es una regla de seguridad del servidor (no del prompt): evita que el motor
+# razone sobre datos imposibles (edad negativa, días de evolución absurdos...).
+EDAD_MAXIMA = 120
+
+
+def _validar_rango(
+    edad: Optional[int] = None,
+    dias_evolucion: Optional[int] = None,
+    sucursal_id: Optional[int] = None,
+) -> None:
+    """Valida los datos numéricos del paciente; lanza ValueError si están fuera de
+    rango para que la tool devuelva un error en vez de un diagnóstico inventado."""
+    if edad is not None and not (0 <= edad <= EDAD_MAXIMA):
+        raise ValueError(f"edad fuera de rango: {edad} (admitido 0..{EDAD_MAXIMA}).")
+    if dias_evolucion is not None and dias_evolucion < 0:
+        raise ValueError(
+            f"dias_evolucion fuera de rango: {dias_evolucion} (debe ser >= 0)."
+        )
+    if sucursal_id is not None and sucursal_id < 1:
+        raise ValueError(f"sucursal_id fuera de rango: {sucursal_id} (debe ser >= 1).")
+
+
+def _exigir_texto(nombre: str, valor: str) -> None:
+    """Rechaza un identificador vacío o en blanco."""
+    if not valor or not valor.strip():
+        raise ValueError(f"{nombre} no puede estar vacío.")
+
+
+def _exigir_lista(nombre: str, valor: Optional[list[str]]) -> None:
+    """Rechaza una lista vacía donde se exige al menos un elemento."""
+    if not valor:
+        raise ValueError(f"{nombre} debe incluir al menos un elemento.")
 
 
 def crear_app(
     secreto: str,
     origenes: set[str],
-    revisar_inventario: Optional[Callable[[str, Optional[int]], dict]] = None,
+    revisar_inventario: Optional[
+        Callable[[str, Optional[int]], Awaitable[dict]]
+    ] = None,
 ):
     """Construye la app ASGI de Medicina.
 
-    revisar_inventario: función que resuelve existencias (inyectable). Por defecto
-    informa que la conexión a Base de datos aún no está disponible (#26). Esto
+    revisar_inventario: corrutina que resuelve existencias (inyectable). Por
+    defecto informa que la conexión a Base de datos no está configurada. Esto
     permite probar el servidor sin depender de otro servidor del equipo.
     """
     inventario = revisar_inventario or _inventario_no_conectado
@@ -101,6 +139,7 @@ def crear_app(
         probabilidades por enfermedad, los signos de alarma detectados y si el
         paciente requiere referencia médica. No inventa: si los datos no alcanzan,
         el diagnóstico es nulo y pide referencia."""
+        _validar_rango(edad=edad, dias_evolucion=dias_evolucion)
         resultado = obtener_motor().consultar(
             _consulta(presentes, ausentes, edad, sexo, embarazo,
                       None, None, None, candidatas, dias_evolucion)
@@ -133,18 +172,29 @@ def crear_app(
         probable del paciente, con su dosis de referencia del catálogo (nunca
         inventada). Devuelve también los medicamentos descartados con su motivo
         (alergia, contraindicación, edad, embarazo o interacción) y si requiere
-        referencia médica. Nunca recomienda un medicamento contraindicado."""
+        referencia médica. Nunca recomienda un medicamento contraindicado. Ante
+        signos de alarma antepone la referencia médica a cualquier recomendación."""
+        _validar_rango(edad=edad, dias_evolucion=dias_evolucion)
         resultado = obtener_motor().consultar(
             _consulta(presentes, ausentes, edad, sexo, embarazo,
                       alergias, cronicas, tratamiento_actual, candidatas, dias_evolucion)
         )
-        return {
+        salida = {
             "diagnostico": resultado["diagnostico"],
             "diagnostico_nombre": resultado["diagnostico_nombre"],
             "tratamiento": resultado["tratamiento"],
             "descartados": resultado["descartados"],
+            "alarmas": resultado["alarmas"],
             "requiere_referencia": resultado["requiere_referencia"],
         }
+        # Regla de seguridad (servidor, no prompt): ante signos de alarma, referir
+        # al paciente a valoración médica ANTES de ofrecer cualquier medicamento.
+        if resultado["requiere_referencia"]:
+            salida["advertencia"] = (
+                "Referir al paciente a valoración médica antes de recomendar "
+                "medicamentos: se detectaron signos de alarma o datos insuficientes."
+            )
+        return salida
 
     @mcp.tool()
     def verificar_interacciones(
@@ -161,6 +211,8 @@ def crear_app(
         edad mínima e interacciones con su tratamiento actual. Cada medicamento
         vuelve con 'seguro' y la lista de 'hallazgos' que lo descartarían. Acepta
         el id del catálogo (p. ej. 'ibuprofeno_400') o el principio activo."""
+        _exigir_lista("medicamentos", medicamentos)
+        _validar_rango(edad=edad)
         consulta = {
             "medicamentos": medicamentos,
             "edad": edad,
@@ -190,17 +242,23 @@ def crear_app(
         el cuadro del paciente: medicamentos indicados para su diagnóstico, sin
         motivo de descarte, con distinto principio activo y, de preferencia, del
         mismo propósito terapéutico. Si no hay alternativa segura, lo indica."""
+        _exigir_texto("medicamento", medicamento)
+        _validar_rango(edad=edad, dias_evolucion=dias_evolucion)
         consulta = _consulta(presentes, ausentes, edad, sexo, embarazo,
                              alergias, cronicas, tratamiento_actual, candidatas, dias_evolucion)
         consulta["medicamento"] = medicamento
         return obtener_motor().sugerir(consulta)
 
     @mcp.tool()
-    def revisar_existencias(medicamento: str, sucursal_id: Optional[int] = None) -> dict:
+    async def revisar_existencias(
+        medicamento: str, sucursal_id: Optional[int] = None
+    ) -> dict:
         """Revisa la disponibilidad de un medicamento en el inventario de la
-        farmacia. Consulta al servidor de Base de datos (no decide el precio ni los
-        permisos: eso lo aplica la base). La conexión real se habilita en #26."""
-        return inventario(medicamento, sucursal_id)
+        farmacia. Consulta por MCP al servidor de Base de datos (:8004) con un token
+        de servicio; no decide el precio ni los permisos: eso lo aplica la base."""
+        _exigir_texto("medicamento", medicamento)
+        _validar_rango(sucursal_id=sucursal_id)
+        return await inventario(medicamento, sucursal_id)
 
     # ------------------------------------------------------------ RESOURCES ---
 
@@ -285,4 +343,14 @@ def desde_entorno():
     origenes = {
         origen.strip() for origen in os.getenv("ORIGINS_PERMITIDOS", "").split(",")
     }
-    return crear_app(os.environ.get("JWT_SECRET", ""), origenes - {""})
+    secreto = os.environ.get("JWT_SECRET", "")
+
+    # Si hay secreto compartido, Medicina queda conectada a Base de datos (:8004)
+    # como cliente MCP con token de servicio; si no, usa la respuesta por defecto.
+    revisar_inventario = None
+    if secreto:
+        from .base_datos import desde_entorno as cliente_bd_desde_entorno
+
+        revisar_inventario = cliente_bd_desde_entorno(secreto).revisar_existencias
+
+    return crear_app(secreto, origenes - {""}, revisar_inventario=revisar_inventario)

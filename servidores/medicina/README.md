@@ -8,7 +8,8 @@
 | Roles | farmacéutico, gerente (el rol cliente recibe `403`) |
 | Pruebas | `pytest` con cliente MCP real (incluye rechazo de token inválido → 401) |
 
-- `src/`: servidor MCP (solo traduce entre MCP y Prolog) y el puente `motor.py`.
+- `src/`: servidor MCP (solo traduce entre MCP y Prolog), el puente `motor.py` y el
+  cliente `base_datos.py` (consulta existencias a `:8004` por MCP con token de servicio).
 - `prolog/`: base de conocimiento `.pl` (toda la lógica de diagnóstico y contraindicaciones vive aquí).
 - `tests/`: pruebas de Python (`pytest`).
 - Existencias: las pide por MCP al servidor de Base de datos (`:8004`) con token de servicio `rol: farmaceutico`.
@@ -21,6 +22,9 @@
   motor de consulta en vivo y puente `janus` Python ↔ Prolog, con pruebas en ambos lados.
 - **T3.1 (#25):** las 5 tools, los 3 resources y los 2 prompts del enunciado (módulo 2).
   Ver «Capacidades MCP» abajo.
+- **T3.2 (#26):** reglas de seguridad reforzadas (referir ante signos de alarma antes de
+  recomendar, rechazo de entradas fuera de rango) y conexión real a Base de datos (`:8004`)
+  por MCP con token de servicio. Ver «Seguridad» y «Conexión a Base de datos» abajo.
 
 ## Motor de conocimiento en Prolog (T2.1)
 
@@ -82,7 +86,7 @@ Las tools solo traducen entre MCP y Prolog: **toda la decisión clínica vive en
 | `recomendar_medicamento` | Solo medicamentos **seguros** para el diagnóstico, con su dosis del catálogo; lista los descartados con su motivo. Nunca recomienda uno contraindicado. |
 | `verificar_interacciones` | Revisa uno o varios medicamentos contra el perfil del paciente (alergia, contraindicación, edad, embarazo, interacción) y devuelve `seguro` + `hallazgos`. |
 | `sugerir_alternativa` | Propone alternativas seguras (mismo propósito, distinto principio activo) a un medicamento que no se puede usar. |
-| `revisar_existencias` | Disponibilidad en inventario. Consulta al servidor de Base de datos (`:8004`); la conexión real se habilita en T3.2 (#26). |
+| `revisar_existencias` | Disponibilidad en inventario. Consulta por MCP al servidor de Base de datos (`:8004`) con token de servicio; devuelve si está disponible, el total y el detalle por sucursal. |
 
 **Resources (3):**
 
@@ -96,8 +100,45 @@ Las tools solo traducen entre MCP y Prolog: **toda la decisión clínica vive en
 seguridad) y `revisar_tratamiento` (verificar interacciones y proponer alternativas).
 
 > Las existencias (`revisar_existencias`) se inyectan con un parámetro de `crear_app`,
-> de modo que el servidor se prueba sin depender del servidor de Base de datos; la
-> conexión real por MCP con token de servicio llega en T3.2 (#26).
+> de modo que el servidor se prueba sin depender del servidor de Base de datos; en
+> producción `desde_entorno` cablea el cliente real (ver «Conexión a Base de datos»).
+
+## Seguridad (T3.2)
+
+Las reglas de seguridad **no viven en el prompt**: las aplica el motor Prolog o el
+servidor, así el modelo no puede saltárselas.
+
+- **Cero medicamentos contraindicados y sin dosis inventadas:** `recomendar_medicamento`
+  solo devuelve el `tratamiento` que Prolog marca como seguro, con la dosis del catálogo;
+  cualquier medicamento con alergia, contraindicación, edad, embarazo o interacción cae en
+  `descartados` con su motivo.
+- **Referir ante signos de alarma antes de recomendar:** cuando el motor marca
+  `requiere_referencia`, `recomendar_medicamento` añade `alarmas` y una `advertencia`
+  explícita de referir a valoración médica antes que cualquier medicamento.
+- **Rechazar entradas fuera de rango:** el servidor valida los datos del paciente
+  (`edad` 0..120, `dias_evolucion` ≥ 0, `sucursal_id` ≥ 1, identificadores no vacíos) y
+  devuelve error antes de llamar al motor, para no razonar sobre datos imposibles.
+
+## Conexión a Base de datos (T3.2)
+
+Medicina no toca PostgreSQL: para revisar existencias actúa como **cliente MCP** del
+servidor de Base de datos (`:8004`). `src/base_datos.py` firma un **token de servicio**
+(rol `farmaceutico`, `user_id: svc:medicina`, `servicio: medicina`) con el secreto JWT
+compartido, se conecta por Streamable HTTP y llama a la tool `consultar` con un `SELECT`
+de solo lectura sobre la vista `farmacia.v_inventario_actual`. El modelo nunca ve ese
+token: lo emite y lo usa el servidor. La URL se configura con `BD_URL`
+(por defecto `http://localhost:8004/mcp`).
+
+**Ejemplo que encadena 3 tools** (cubre el criterio del enunciado):
+
+1. `diagnosticar` con `presentes: [fiebre, mialgias, dolor_retroocular]` y
+   `candidatas: [dengue, influenza]` → diagnostica **dengue**.
+2. `recomendar_medicamento` con el mismo caso → devuelve solo medicamentos seguros
+   (nunca ibuprofeno, contraindicado en dengue) con su dosis.
+3. `revisar_existencias` del medicamento recomendado → consulta el inventario en
+   Base de datos y responde si hay existencias y en qué sucursales.
+
+La prueba `test_encadena_tres_tools` ejecuta exactamente esta cadena.
 
 ## Cómo correrlo en local
 
@@ -108,6 +149,7 @@ python -m pip install -r servidores/medicina/requirements.txt
 # 2. Secreto compartido del grupo (mínimo 32 caracteres; nunca al repo)
 #    Bash:        export JWT_SECRET="<secreto del .env>"
 #    PowerShell:  $env:JWT_SECRET = "<secreto del .env>"
+#    (opcional) URL del servidor de Base de datos: BD_URL (por defecto :8004)
 
 # 3. Levantar el servidor por Streamable HTTP en :8001/mcp
 python -m uvicorn servidores.medicina.src.servidor:desde_entorno --factory --host 0.0.0.0 --port 8001
