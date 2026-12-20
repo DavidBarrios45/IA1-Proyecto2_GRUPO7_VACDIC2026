@@ -3,28 +3,46 @@
 | | |
 |---|---|
 | Responsable | Álvaro (Integrante 2) |
-| Stack | TypeScript (Node.js $\ge 20$), SDK oficial MCP para TypeScript (`@modelcontextprotocol/sdk`), `ml-kmeans`, `vitest` |
-| Puerto | `:8003/mcp` (Streamable HTTP) |
-| Roles | `gerente` (todo); `cliente` y `farmaceutico` solo `productos_relacionados` |
-| Pruebas | `npm test` (`Vitest`) con cliente MCP real (rechazo `401`/`403`, cliente MCP hacia `:8004` y K-means dinámico) |
+| Stack | TypeScript (Node.js ≥ 20), SDK oficial MCP (`@modelcontextprotocol/sdk`), `ml-kmeans`, `onnxruntime-node`, `vitest` |
+| Puerto | `:8003/mcp` (Streamable HTTP) y `:8003/healthz` |
+| Roles | `gerente` (8 tools, 5 resources, 3 prompts); `cliente` y `farmaceutico` solo `productos_relacionados` |
+| Pruebas | `npm test` (`Vitest`) con cliente MCP real (`401`/`403`, K-means dinámico, ONNX y filtrado estricto de rol) |
 
-- Obtiene los datos agregados de clientes vía MCP desde el servidor de Base de datos (`:8004/mcp`) usando un token de servicio en memoria (`rol: gerente`, `user_id: svc:marketing`, `servicio: marketing`).
-- Construye variables por cliente (RFM, `ticket_promedio`, `uso_promociones_pct`, `descuento_promedio_pct`, `diversidad_categorias`, `afiliado_lealtad`, más `categoria_principal` y `sucursal_habitual`), las estandariza (Z-score) y ejecuta K-means (`ml-kmeans`) sin ningún valor fijo de `k`.
-- Estado actual (M2 / T2.3): servidor HTTP en `/mcp` con validación JWT/Origin, cliente MCP a `:8004`, módulo de variables + K-means (codo y silueta) y herramienta inicial `estado_marketing`. Las 8 tools, 5 resources y 3 prompts completos se exponen en T3.8 (`#32`), y los artefactos ONNX/JSON en T4.4 (`#43`).
+- Obtiene los datos agregados de clientes y catálogo público vía MCP desde Base de datos (`:8004/mcp`) usando un token de servicio en memoria (`rol: gerente`, `user_id: svc:marketing`, `servicio: marketing`).
+- Estandariza variables por cliente con Z-score y ejecuta K-means dinámico sin ningún valor fijo de `k` (`evaluar_k` y `segmentar_clientes`).
+- Carga al iniciar (sin reentrenar dentro de las tools) los artefactos más recientes de `MODELS_DIR` (por defecto `../../models`): `abandono/{modelo.onnx,metrics.json}` y `reglas/{reglas.json,metrics.json}`, reportando siempre `version` y `fecha_corte`.
+
+## Capacidades expuestas
+
+### Tools (8)
+1. `evaluar_k(k_min = 2, k_max = 10)` *(solo gerente)* — Tabla de inercia (codo), silueta y `k` sugerido.
+2. `segmentar_clientes(k, variables?)` *(solo gerente)* — Ejecuta K-means con el `k` elegido y devuelve centroides en escala original.
+3. `describir_segmento(segmento_id)` *(solo gerente)* — Perfil completo del segmento (recencia, frecuencia, monto, categorías, sucursales, lealtad y nombre).
+4. `segmento_de_cliente(cliente_id)` *(solo gerente)* — Segmento asignado y distancia al centroide.
+5. `riesgo_abandono(cliente_id)` *(solo gerente)* — Inferencia ONNX, umbral, versión, fecha de corte y variables influyentes.
+6. `clientes_en_riesgo(n = 20, segmento_id?)` *(solo gerente)* — Top `n` clientes por encima del umbral.
+7. `productos_relacionados(producto, n = 5)` *(cliente, farmacéutico y gerente)* — Reglas de asociación (`soporte`, `confianza`, `lift`). Para `cliente` excluye productos con receta y sin disponibilidad en `v_catalogo_publico`.
+8. `proponer_campana(segmento_id, objetivo?)` *(solo gerente)* — Propuesta concreta de campaña justificada con el perfil del segmento.
+
+### Resources (5, solo gerente)
+- `marketing://variables`
+- `marketing://segmentacion/actual`
+- `marketing://segmentos/{id}` (plantilla)
+- `marketing://modelos/abandono`
+- `marketing://reglas-asociacion`
+
+### Prompts (3, solo gerente)
+- `plan_de_campanas(mes)`
+- `explicar_segmentacion()`
+- `plan_de_retencion(segmento_id?)`
 
 ## Ejecución local
 
 ```powershell
 cd servidores\marketing
-npm ci
-npm run build
-npm start
+pnpm install
+pnpm run build
+pnpm start
 ```
 
-## Pruebas
-
-```powershell
-cd servidores\marketing
-npm run typecheck
-npm test
-```
+*(En CI se usa `npm ci`, `npm run typecheck` y `npm test`.)*
