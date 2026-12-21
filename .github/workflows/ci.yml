@@ -94,6 +94,10 @@ jobs:
     name: Limpieza
     uses: ./.github/workflows/limpieza.yml
 
+  reglas:
+    name: Reglas
+    uses: ./.github/workflows/reglas.yml
+
   robotin:
     name: Robotín
     runs-on: ubuntu-latest
@@ -133,7 +137,7 @@ jobs:
   completo:
     name: CI completo
     if: always()
-    needs: [medicina, soporte, marketing, base-datos, citas, limpieza, robotin]
+    needs: [medicina, soporte, marketing, base-datos, citas, limpieza, reglas, robotin]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

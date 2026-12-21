@@ -1,0 +1,39 @@
+name: Reglas M12
+
+# Se ejecuta desde ci.yml.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      # El repositorio usa SHA-256. El archivo de la API preserva el commit exacto.
+      - name: Descargar el código del commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r analitica/reglas/requirements.txt pytest
+      - run: python -m pytest -q analitica/reglas/tests
+      # El notebook debe tener exactamente una celda etiquetada 'parameters' (contrato papermill).
+      - name: Validar el contrato del notebook
+        run: |
+          python - <<'PY'
+          import json, sys
+          nb = json.load(open("analitica/notebooks/12_reglas.ipynb", encoding="utf-8"))
+          etiquetadas = [
+              c for c in nb["cells"]
+              if c.get("cell_type") == "code"
+              and "parameters" in c.get("metadata", {}).get("tags", [])
+          ]
+          print("celdas 'parameters':", len(etiquetadas))
+          sys.exit(0 if len(etiquetadas) == 1 else 1)
+          PY
