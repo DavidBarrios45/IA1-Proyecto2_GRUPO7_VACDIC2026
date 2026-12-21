@@ -134,10 +134,43 @@ jobs:
           psql "$ROBOTIN_TEST_DSN" -q -v ON_ERROR_STOP=1 -f bd/farmacia/02_datos_ejemplo.sql
       - run: python -m pytest -q robotin/tests
 
+  secretos:
+    name: Secretos
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Sin historial de Git: se comparan el commit base y el nuevo. Sin base
+      # (ejecución manual) se revisa todo el repositorio.
+      - name: Descargar el commit y su base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/base" "$RUNNER_TEMP/nuevo"
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1 -C "$RUNNER_TEMP/nuevo"
+          if [ -n "$BASE" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/tarball/$BASE" | tar -xz --strip-components=1 -C "$RUNNER_TEMP/base"
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Pruebas del revisor
+        run: |
+          python -m pip install pytest
+          python -m pytest -q "$RUNNER_TEMP/nuevo/scripts/test_revisar_secretos.py"
+      - name: Buscar credenciales en las líneas agregadas
+        working-directory: ${{ runner.temp }}
+        run: |
+          # git diff sale con 1 cuando hay diferencias; con más de 1, falló.
+          git -c core.quotepath=false diff --no-index --no-color --unified=0 base nuevo > cambios.diff || [ $? -eq 1 ]
+          python nuevo/scripts/revisar_secretos.py --prefijo b/nuevo/ < cambios.diff
+
   completo:
     name: CI completo
     if: always()
-    needs: [medicina, soporte, marketing, base-datos, citas, limpieza, reglas, robotin]
+    needs: [medicina, soporte, marketing, base-datos, citas, limpieza, reglas, robotin, secretos]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
