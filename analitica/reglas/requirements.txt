@@ -1,0 +1,2 @@
+-r ../limpieza/requirements.txt
+mlxtend>=0.23,<1

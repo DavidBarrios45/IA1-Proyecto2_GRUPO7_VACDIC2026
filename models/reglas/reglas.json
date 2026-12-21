@@ -1,0 +1,90 @@
+[
+  {
+    "antecedente": [
+      "Vibranium-C"
+    ],
+    "consecuente": [
+      "Vitamina C"
+    ],
+    "soporte": 0.064838,
+    "confianza": 0.760976,
+    "lift": 6.164671
+  },
+  {
+    "antecedente": [
+      "Vitamina C"
+    ],
+    "consecuente": [
+      "Vibranium-C"
+    ],
+    "soporte": 0.064838,
+    "confianza": 0.525253,
+    "lift": 6.164671
+  },
+  {
+    "antecedente": [
+      "Multiversina"
+    ],
+    "consecuente": [
+      "Suero oral"
+    ],
+    "soporte": 0.073566,
+    "confianza": 0.75641,
+    "lift": 6.086699
+  },
+  {
+    "antecedente": [
+      "Suero oral"
+    ],
+    "consecuente": [
+      "Multiversina"
+    ],
+    "soporte": 0.073566,
+    "confianza": 0.591973,
+    "lift": 6.086699
+  },
+  {
+    "antecedente": [
+      "Antigripal"
+    ],
+    "consecuente": [
+      "Pañuelos desechables"
+    ],
+    "soporte": 0.320033,
+    "confianza": 0.578078,
+    "lift": 1.712877
+  },
+  {
+    "antecedente": [
+      "Pañuelos desechables"
+    ],
+    "consecuente": [
+      "Antigripal"
+    ],
+    "soporte": 0.320033,
+    "confianza": 0.948276,
+    "lift": 1.712877
+  },
+  {
+    "antecedente": [
+      "Antigripal"
+    ],
+    "consecuente": [
+      "Jarabe para la tos"
+    ],
+    "soporte": 0.223192,
+    "confianza": 0.403153,
+    "lift": 1.641263
+  },
+  {
+    "antecedente": [
+      "Jarabe para la tos"
+    ],
+    "consecuente": [
+      "Antigripal"
+    ],
+    "soporte": 0.223192,
+    "confianza": 0.908629,
+    "lift": 1.641263
+  }
+]
