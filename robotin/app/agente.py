@@ -15,6 +15,7 @@ from langchain.agents.middleware import (
     ModelCallLimitMiddleware,
     ModelFallbackMiddleware,
 )
+from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
@@ -31,6 +32,10 @@ MAXIMO_LLAMADAS = 8  # por pregunta, para cortar ciclos
 FALLO = (
     "No pude responder: el modelo de lenguaje o una herramienta no está disponible. "
     "Intenta de nuevo."
+)
+SIN_RESULTADO = (
+    "No encontré una respuesta después de varios intentos. "
+    "Prueba con una pregunta más concreta."
 )
 FALLO_TOOL = "La herramienta no respondió. No hay datos de esta consulta."
 FALLO_ESCRITURA = (
@@ -50,6 +55,11 @@ def instrucciones(usuario: Usuario, tarjetas: list[Tarjeta]) -> str:
         f"El usuario tiene el rol {usuario.rol}.",
         "Usa las herramientas para obtener cualquier dato y responde solo con lo que devuelvan.",
         "Nunca inventes precios, dosis, existencias ni horarios.",
+        "Tampoco inventes teléfonos, portales, direcciones ni otros medios de contacto.",
+        "Si una herramienta falla por un problema técnico, di solo que la consulta no está "
+        "disponible: no repitas nombres de programas, rutas ni instrucciones de instalación.",
+        "Antes de contar o sumar en la base de datos revisa las columnas: en una vista de "
+        "detalle cada venta ocupa varias filas, así que cuenta identificadores distintos.",
         "Cuando una herramienta pida un identificador, usa el que devolvió otra herramienta, no el nombre.",
         "Para modificar datos, llama la herramienta cuando tengas todos sus argumentos: "
         "Robotín pide la confirmación en pantalla.",
@@ -60,7 +70,11 @@ def instrucciones(usuario: Usuario, tarjetas: list[Tarjeta]) -> str:
         texto.append(f"Trabaja en la sucursal con identificador {usuario.sucursal_id}.")
     caidas = [t.nombre for t in tarjetas if not t.en_linea]
     if caidas:
-        texto.append(f"Servicios no disponibles ahora: {', '.join(caidas)}.")
+        texto.append(
+            f"Servicios no disponibles ahora: {', '.join(caidas)}. Si la pregunta los "
+            "necesita, responde solo que ese servicio no está disponible y que lo intente más "
+            "tarde. No recomiendes contactar a la farmacia ni usar otro canal."
+        )
     return "\n".join(texto)
 
 
@@ -144,7 +158,7 @@ def crear_agente(
 ):
     middleware = [
         RegistroTools(usuario, tarjetas, turno),
-        ModelCallLimitMiddleware(run_limit=MAXIMO_LLAMADAS),
+        ModelCallLimitMiddleware(run_limit=MAXIMO_LLAMADAS, exit_behavior="error"),
     ]
     confirmar = {nombre for tarjeta in tarjetas for nombre in tarjeta.confirmar}
     if confirmar:
@@ -205,7 +219,8 @@ async def _avanzar(
         LOGGER.warning("Falló la respuesta del agente: %s", type(error).__name__)
         registrar(usuario, "error", error=type(error).__name__)
         aviso = _aviso_de_fallo(turno, tarjetas)
-        turno.respuesta = aviso or FALLO
+        limite = isinstance(error, ModelCallLimitExceededError)
+        turno.respuesta = aviso or (SIN_RESULTADO if limite else FALLO)
         if aviso:  # se conserva para que el siguiente turno sepa lo que pasó
             turno.historial = [*turno.historial, *turno.mensajes, AIMessage(aviso)]
         return turno
