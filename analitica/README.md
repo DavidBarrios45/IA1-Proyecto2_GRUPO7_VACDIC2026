@@ -26,7 +26,8 @@ Los nombres de modelo son los identificadores publicados por su módulo.
 | `FECHA_CORTE` | Cadena ISO `AAAA-MM-DD` | Referencia temporal. M11 usa fechas históricas para entrenar y valida que conozca la etiqueta posterior. |
 | `MODELO_REGRESION` | Cadena | Selección de la regresión final de M10. |
 | `MODELO_ABANDONO` | Cadena | Selección del clasificador final de M11. |
-| `UMBRAL_ABANDONO` | Número entre 0 y 1 | Umbral de decisión de M11. |
+| `UMBRAL_ABANDONO` | Número en [0, 1) | Cero selecciona el umbral por costo en M11. |
+| `HORIZONTE_DIAS` | Entero positivo opcional | Días posteriores al corte para etiquetar abandono. Vacío conserva el valor de M11 (60 días). |
 | `SOPORTE_MIN` | Número mayor que 0 y hasta 1 | Soporte mínimo de M12. |
 | `CONFIANZA_MIN` | Número entre 0 y 1 | Confianza mínima de M12. |
 
@@ -54,3 +55,21 @@ publican los archivos definidos en el [contrato de modelos](../models/README.md)
 
 `analitica/pipeline/requirements.txt` incluye las dependencias de M9, M10,
 M11 y M12 para ejecutar el orquestador completo en un entorno único.
+
+## Ejecución desde la raíz
+
+En un entorno Python 3.11 instala las dependencias con
+`python -m pip install -r analitica/pipeline/requirements.txt`.
+Completa el bloque de Fase 2 en un archivo local `.env`. Elige el corte
+con suficientes días posteriores para observar el abandono y suficiente
+historial para entrenar. Consulta los modelos disponibles de
+[M10](quiebres/README.md) y [M11](abandono/README.md).
+
+```bash
+python -m analitica.pipeline.ejecutar --env .env --salida analitica/reportes/corrida
+```
+
+Usa una carpeta de salida nueva por corrida. Las variables ya exportadas
+tienen prioridad sobre el archivo. Para ensayos, agrega
+`--modelos analitica/reportes/corrida/publicados` para conservar intactos
+los artefactos que consume Marketing.

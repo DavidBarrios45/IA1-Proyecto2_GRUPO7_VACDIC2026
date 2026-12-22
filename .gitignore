@@ -244,3 +244,8 @@ dist/
 .chroma/
 indice_vectorial/
 .indice/
+
+# Resultados locales del pipeline
+/analitica/reportes/*/
+/models/.pipeline.lock
+/models/.pipeline-*/
