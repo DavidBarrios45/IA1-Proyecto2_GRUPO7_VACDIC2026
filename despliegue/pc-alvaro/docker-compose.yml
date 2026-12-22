@@ -33,7 +33,7 @@ services:
     ports:
       - "${MARKETING_BIND_HOST:-127.0.0.1}:8003:8003"
     volumes:
-      - ../../models:/app/models:ro
+      - ../../models:/app/models:ro,z
     depends_on:
       - mcp-base-datos
     restart: unless-stopped
