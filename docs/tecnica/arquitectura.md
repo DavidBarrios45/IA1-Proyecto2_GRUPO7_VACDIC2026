@@ -15,7 +15,7 @@ corresponde, se refuerza con permisos en PostgreSQL.
 | Álvaro | Marketing | TypeScript, SDK MCP para TypeScript, ONNX y reglas JSON | `8003/mcp` |
 | Álvaro | Base de datos | Go, SDK MCP para Go, PostgreSQL | `8004/mcp`, PostgreSQL local `5433` |
 | Enner | Citas | Python, SDK MCP para Python, psycopg y Google Calendar | `8005/mcp`, PostgreSQL local `5434` |
-| David | Robotín | Python, LangChain/LangGraph | Puerto de la interfaz definido en el despliegue |
+| David | Robotín | Python, LangChain/LangGraph y Streamlit | `8501` |
 
 El [contrato JWT](contrato-jwt.md) fija el algoritmo, las identidades y la
 matriz inicial por rol. Las direcciones privadas se configuran por entorno
@@ -54,12 +54,26 @@ bitácora, y los recursos y prompts también se filtran por rol con
 
 El servidor de Base de datos abre un pool PostgreSQL separado por rol. Los
 permisos efectivos, incluyendo los tokens de servicio de Medicina y Marketing,
-se detallan en el [contrato de vistas SQL](vistas-sql.md). Los servidores
-Medicina, Soporte y Base de datos exponen actualmente las pruebas de estado
-`estado_medicina`, `estado_soporte` y `estado_bd` (sin argumentos), con JWT.
-Sus catálogos funcionales se completan en #25, #28 y #30. Marketing se
-integra en #32. Las tools de estado sirven para validar el transporte y no
-forman parte de la lista funcional de `roles.yaml`.
+se detallan en el [contrato de vistas SQL](vistas-sql.md). Los cinco servidores
+ya publican sus capacidades funcionales. El [catálogo MCP](catalogo-mcp.json)
+recoge los esquemas reales de entrada/salida, metadatos, recursos, plantillas
+y argumentos de prompts, obtenidos mediante descubrimiento autenticado.
+`roles_descubrimiento` indica los roles en los que se observó una capacidad;
+la autorización de ejecución depende de `roles.yaml`, los controles del
+servidor y los permisos de la base.
+
+| Servidor | Tools | Recursos fijos y plantillas | Prompts |
+|---|---:|---:|---:|
+| Medicina | 5 | 3 | 2 |
+| Soporte | 4 | 3 | 2 |
+| Marketing | 8 | 5 | 3 |
+| Base de datos | 4 | 2 | 1 |
+| Citas | 7 | 3 | 2 |
+
+Los Compose viven en [despliegue](../../despliegue/README.md). Medicina incluye
+Janus para consultar la base de conocimiento SWI-Prolog, marketing lee los
+artefactos con un montaje y Soporte conserva su índice en un volumen. Los dos
+servicios PostgreSQL tienen almacenamiento independiente.
 
 ```mermaid
 sequenceDiagram
@@ -172,13 +186,40 @@ El pipeline pasa los parámetros comunes a los notebooks de quiebres, abandono
 y reglas con Papermill. Se preserva la conexión en el entorno local.
 Marketing consume los [artefactos de abandono y reglas](../../models/README.md).
 
+### Decisiones técnicas por módulo
+
+- **Medicina:** las reglas y el conocimiento se mantienen en Prolog; el puente
+  Python–Janus intercambia JSON. Las decisiones de diagnóstico, seguridad y
+  contraindicaciones se resuelven por reglas; las existencias se consultan con
+  token de servicio en Base de datos.
+- **Soporte:** RAG sobre catálogo CSV y políticas Markdown, fragmentado por
+  fila o sección con referencia a la fuente. Los embeddings se calculan con
+  Ollama, y `chromem-go` persiste el índice vectorial local. Umbral, modelo y
+  tamaño de fragmentos son configurables. Las preguntas sin coincidencia
+  suficiente reciben una respuesta de falta de evidencia. Véase el
+  [diseño de RAG](../../servidores/soporte/README.md).
+- **Marketing:** las variables por cliente se estandarizan mediante Z-score.
+  Se comparan la inercia y la silueta para el rango de `k`, se segmenta con el
+  elegido y se devuelven los centroides en sus unidades originales. Las
+  recomendaciones consumen reglas JSON y los riesgos de abandono un ONNX
+  conforme al contrato de modelos. Véase el [servidor de Marketing](../../servidores/marketing/README.md).
+- **M10:** las causas de quiebre se contrastan con abastecimiento, eventos,
+  promociones y casos respiratorios mediante consultas SQL. El pronóstico
+  semanal compara cuatro regresiones y dos líneas base con validación temporal;
+  el modelo final es configurable. Las compras propuestas consideran demanda,
+  stock de seguridad y existencias. Véase el [método](../../analitica/quiebres/README.md).
+- **M12:** se construyen canastas por venta, se minan reglas con Apriori o
+  FP-Growth y se descartan reglas con `lift <= 1`. Se evalúa temporalmente el
+  recomendador top-5 frente a los ítems más vendidos. Los umbrales de soporte
+  y confianza son parámetros. Véase el [método](../../analitica/reglas/README.md).
+
 ## Insumos por integrar
 
-- Nicole aporta los esquemas de Medicina y Soporte, las decisiones de RAG
-  y el reporte de reglas de asociación (#59).
-- Álvaro aporta los esquemas funcionales de Base de datos y Marketing, las
-  decisiones de K-means y el reporte de abandono (#61). El contrato de
-  permisos y vistas de Farmacia ya está integrado.
+- Nicole aporta el reporte final de reglas de asociación (#59); los esquemas
+  de Medicina y Soporte y las decisiones de RAG están integrados.
+- Álvaro aporta la implementación y reporte del clasificador de abandono
+  (#42, #61); los esquemas de Base de datos y Marketing, las decisiones de
+  K-means y los permisos y vistas de Farmacia están integrados.
 - David aporta la secuencia final de Robotín con los cinco servidores y los
   reportes de pronóstico y evaluación (#65 y #66). Los contratos
   `roles.yaml`, `servers.yaml` y el descubrimiento están integrados.
