@@ -5,6 +5,8 @@
 | `limpieza/` | 9 · Limpieza de datos (módulo Python reutilizable + `pytest`) | Enner |
 | `notebooks/` | 10 Quiebres y pronóstico (David) · 11 Abandono (Álvaro) · 12 Reglas de asociación (Nicole) | cada uno |
 | `quiebres/` | 10 · Lógica y pruebas de quiebres y pronóstico (`pytest`) | David |
+| `abandono/` | 11 · Clasificador de abandono sin fuga, umbral por costo y exportación ONNX (`pytest`) | Álvaro |
+| `reglas/` | 12 · Reglas de asociación y evaluación temporal (`pytest`) | Nicole |
 | `pipeline/` | Orquestador parametrizado (`papermill`): M9 → M10 → M11 → M12 | Enner |
 | `reportes/` | Notebooks ejecutados / HTML generados | pipeline |
 
