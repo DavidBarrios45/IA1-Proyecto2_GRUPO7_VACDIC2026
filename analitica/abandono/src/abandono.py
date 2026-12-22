@@ -370,10 +370,12 @@ def normalizar_nombre_modelo(nombre: str | None) -> str | None:
     if nombre is None or str(nombre).strip() == "":
         return None
     clave = str(nombre).strip().lower()
+    if clave in {"auto", "optimo", "óptimo"}:
+        return None
     clave = ALIAS_MODELOS.get(clave, clave)
     if clave not in MODELOS_DISPONIBLES:
         raise ValueError(
-            f"MODELO_ABANDONO '{nombre}' no soportado. Opciones: {', '.join(MODELOS_DISPONIBLES)}."
+            f"MODELO_ABANDONO '{nombre}' no soportado. Opciones: {', '.join(MODELOS_DISPONIBLES)} (o 'auto')."
         )
     return clave
 

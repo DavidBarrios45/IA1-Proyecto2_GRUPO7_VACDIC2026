@@ -306,3 +306,46 @@ def test_contrato_notebook_parameters():
         and "parameters" in c.get("metadata", {}).get("tags", [])
     ]
     assert len(etiquetadas) == 1
+    codigo = "".join(etiquetadas[0].get("source", []))
+    for parametro in ("DB_URL = None", "FECHA_CORTE", "MODELO_ABANDONO", "UMBRAL_ABANDONO"):
+        assert parametro in codigo, f"Falta {parametro} en la celda parameters de 11_abandono.ipynb"
+
+
+def test_parametros_clasificador_y_umbral_sin_editar_codigo(tmp_path: Path):
+    """Cambiar MODELO_ABANDONO y UMBRAL_ABANDONO actualiza matriz de confusión y artefactos."""
+    tablas = _datos_sinteticos()
+    datos_dir = tmp_path / "m9"
+    datos_dir.mkdir()
+    for nombre, df in tablas.items():
+        df.to_csv(datos_dir / f"{nombre}.csv", index=False)
+
+    casos = [
+        ("logistica", 0.55),
+        ("bosque", 0.40),
+    ]
+    for modelo, umbral in casos:
+        models_dir = tmp_path / f"models_{modelo}"
+        res = A.entrenar_y_exportar(
+            datos_dir=datos_dir,
+            models_dir=models_dir,
+            fecha_corte="2026-05-15",
+            horizonte_dias=60,
+            modelo_abandono=modelo,
+            umbral_abandono=umbral,
+            version="1.0.0-pipeline",
+        )
+        metrics = json.loads((models_dir / "abandono" / "metrics.json").read_text(encoding="utf-8"))
+        assert metrics["clasificador"] == modelo
+        assert metrics["umbral"] == pytest.approx(umbral)
+        cm = metrics["matriz_confusion"]
+        assert len(cm) == 2 and len(cm[0]) == 2 and len(cm[1]) == 2
+        assert sum(sum(fila) for fila in cm) > 0
+        assert (models_dir / "abandono" / "modelo.onnx").stat().st_size > 0
+        assert res.max_diff_onnx < 1e-4
+
+
+def test_pipeline_requirements_incluye_abandono():
+    """El entorno único del pipeline debe incluir las dependencias de M11 (skl2onnx y onnxruntime)."""
+    req_path = Path(__file__).resolve().parents[2] / "pipeline" / "requirements.txt"
+    contenido = req_path.read_text(encoding="utf-8")
+    assert "../abandono/requirements.txt" in contenido

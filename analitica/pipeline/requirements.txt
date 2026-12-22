@@ -1,4 +1,5 @@
 -r ../reglas/requirements.txt
+-r ../abandono/requirements.txt
 psycopg[binary]>=3.2,<4
 SQLAlchemy>=2,<3
 papermill>=2.6,<3
