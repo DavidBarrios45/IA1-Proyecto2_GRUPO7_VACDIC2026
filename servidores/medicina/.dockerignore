@@ -1,5 +1,7 @@
 *
 !src/
 !src/*.py
+!prolog/
+!prolog/**
 !requirements.txt
 !Dockerfile

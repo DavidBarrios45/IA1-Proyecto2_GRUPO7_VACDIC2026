@@ -21,7 +21,7 @@
 % -----------------------------------------------------------------------------
 %  Librerias usadas por el motor.
 % -----------------------------------------------------------------------------
-:- use_module(library(json)).         % atom_json_dict/3: puente JSON <-> dict
+:- use_module(library(http/json)).    % atom_json_dict/3: puente JSON <-> dict
 :- use_module(library(lists)).        % member/2, etc.
 
 % -----------------------------------------------------------------------------

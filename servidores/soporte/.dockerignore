@@ -1,4 +1,8 @@
-# No hacen falta en la imagen (el binario se compila dentro).
-README.md
-Dockerfile
-.dockerignore
+*
+!go.mod
+!go.sum
+!cmd/
+!cmd/**
+!internal/
+!internal/**
+!Dockerfile
