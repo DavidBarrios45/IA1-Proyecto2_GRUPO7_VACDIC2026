@@ -14,7 +14,8 @@ Los artefactos se escriben en `models/`.
 ## Contrato para los notebooks
 
 Cada notebook declara una celda con etiqueta `parameters` y acepta los nombres
-exactos siguientes. El orquestador inyecta los valores al ejecutar con Papermill.
+exactos siguientes que corresponden a su etapa. El orquestador inyecta los
+valores pertinentes al ejecutar con Papermill.
 Los nombres de modelo son los identificadores publicados por su módulo.
 
 | Parámetro | Tipo | Uso |
@@ -48,3 +49,6 @@ y `12_reglas.ipynb`. La CLI permite elegir otras rutas.
 el directorio temporal de los artefactos. Al terminar todas las etapas se
 publican los archivos definidos en el [contrato de modelos](../models/README.md).
 `tiempos.json` registra la duración y el resultado de cada etapa.
+
+`analitica/pipeline/requirements.txt` incluye las dependencias de M9, M10 y
+M12. Las dependencias de M11 se integrarán con su implementación.
