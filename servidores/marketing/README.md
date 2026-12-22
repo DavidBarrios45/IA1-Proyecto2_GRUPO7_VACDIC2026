@@ -10,7 +10,8 @@
 
 - Obtiene los datos agregados de clientes y catálogo público vía MCP desde Base de datos (`:8004/mcp`) usando un token de servicio en memoria (`rol: gerente`, `user_id: svc:marketing`, `servicio: marketing`).
 - Estandariza variables por cliente con Z-score y ejecuta K-means dinámico sin ningún valor fijo de `k` (`evaluar_k` y `segmentar_clientes`).
-- Carga al iniciar (sin reentrenar dentro de las tools) los artefactos más recientes de `MODELS_DIR` (por defecto `../../models`): `abandono/{modelo.onnx,metrics.json}` y `reglas/{reglas.json,metrics.json}`, reportando siempre `version` y `fecha_corte`.
+- Carga al iniciar (sin reentrenar dentro de las tools) los artefactos más recientes de `MODELS_DIR` (por defecto `../../models`): `abandono/{modelo.onnx,metrics.json}` (Módulo 11) y `reglas/{reglas.json,metrics.json}` (Módulo 12), reportando siempre `version` y `fecha_corte`.
+- Incluye pruebas de integración directa contra los artefactos reales versionados en `models/` (`tests/modelos-reales.test.ts`), verificando inferencia con `onnxruntime-node`, normalización de nombres en `reglas.json` y exclusión de receta/agotados para `cliente`.
 
 ## Capacidades expuestas
 

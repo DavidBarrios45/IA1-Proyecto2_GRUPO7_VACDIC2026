@@ -150,14 +150,14 @@ SELECT
   c.cliente_id,
   c.nombre,
   c.afiliado_lealtad,
-  ROUND((EXTRACT(EPOCH FROM (ref.fecha_max - MAX(l.fecha))) / 86400.0)::numeric, 2) AS recencia_dias,
+  ROUND((EXTRACT(EPOCH FROM (ref.fecha_max - MAX(l.fecha))) / 86400.0)::numeric, 4) AS recencia_dias,
   COUNT(DISTINCT l.venta_id)::int AS frecuencia_compras,
   COUNT(DISTINCT l.venta_id)::int AS frecuencia_total,
   vc.frecuencia_90d,
   vc.frecuencia_30d,
-  ROUND(SUM(l.monto_linea)::numeric, 2) AS monto_total,
-  ROUND(COALESCE(SUM(CASE WHEN l.fecha >= ref.fecha_max - INTERVAL '90 days' THEN l.monto_linea ELSE 0 END), 0)::numeric, 2) AS monto_90d,
-  ROUND((SUM(l.monto_linea) / NULLIF(COUNT(DISTINCT l.venta_id), 0))::numeric, 2) AS ticket_promedio,
+  ROUND(SUM(l.monto_linea)::numeric, 4) AS monto_total,
+  ROUND(COALESCE(SUM(CASE WHEN l.fecha >= ref.fecha_max - INTERVAL '90 days' THEN l.monto_linea ELSE 0 END), 0)::numeric, 4) AS monto_90d,
+  ROUND((SUM(l.monto_linea) / NULLIF(COUNT(DISTINCT l.venta_id), 0))::numeric, 4) AS ticket_promedio,
   (vc.freq_ult45 - vc.freq_prev45)::int AS tendencia_compras_90d,
   ROUND((
     CASE
@@ -165,7 +165,7 @@ SELECT
         THEN (EXTRACT(EPOCH FROM (MAX(l.fecha) - MIN(l.fecha))) / 86400.0) / (COUNT(DISTINCT l.venta_id) - 1)
       ELSE GREATEST(EXTRACT(EPOCH FROM (ref.fecha_max - MAX(l.fecha))) / 86400.0, 30.0)
     END
-  )::numeric, 2) AS intervalo_promedio_dias,
+  )::numeric, 4) AS intervalo_promedio_dias,
   ROUND((
     (EXTRACT(EPOCH FROM (ref.fecha_max - MAX(l.fecha))) / 86400.0) /
     GREATEST(
@@ -176,11 +176,11 @@ SELECT
       END,
       1.0
     )
-  )::numeric, 2) AS ratio_recencia_intervalo,
-  ROUND((100.0 * SUM(CASE WHEN l.descuento > 0 THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0))::numeric, 2) AS uso_promociones_pct,
-  ROUND(AVG(l.descuento)::numeric, 2) AS descuento_promedio_pct,
+  )::numeric, 4) AS ratio_recencia_intervalo,
+  ROUND((100.0 * SUM(CASE WHEN l.descuento > 0 THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0))::numeric, 4) AS uso_promociones_pct,
+  ROUND(AVG(l.descuento)::numeric, 4) AS descuento_promedio_pct,
   COUNT(DISTINCT l.categoria)::int AS diversidad_categorias,
-  ROUND(GREATEST(EXTRACT(EPOCH FROM (ref.fecha_max - c.fecha_registro::timestamp)) / 86400.0, 0)::numeric, 2) AS antiguedad_dias,
+  ROUND(GREATEST(EXTRACT(EPOCH FROM (ref.fecha_max - c.fecha_registro::timestamp)) / 86400.0, 0)::numeric, 4) AS antiguedad_dias,
   pc.categoria_principal,
   ps.sucursal_habitual,
   ps.sucursal_habitual_id::int
