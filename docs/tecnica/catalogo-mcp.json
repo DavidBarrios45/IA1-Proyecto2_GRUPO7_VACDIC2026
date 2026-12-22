@@ -1,0 +1,2202 @@
+{
+  "medicina": {
+    "tools": {
+      "diagnosticar": {
+        "roles_descubrimiento": [
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "diagnosticar",
+        "description": "Razona el diagnóstico más probable a partir de los síntomas presentes y\n        ausentes del paciente. Devuelve el diagnóstico, su nivel y puntaje, las\n        probabilidades por enfermedad, los signos de alarma detectados y si el\n        paciente requiere referencia médica. No inventa: si los datos no alcanzan,\n        el diagnóstico es nulo y pide referencia.",
+        "inputSchema": {
+          "properties": {
+            "presentes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Presentes"
+            },
+            "ausentes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Ausentes"
+            },
+            "edad": {
+              "default": 30,
+              "title": "Edad",
+              "type": "integer"
+            },
+            "sexo": {
+              "default": "desconocido",
+              "title": "Sexo",
+              "type": "string"
+            },
+            "embarazo": {
+              "default": false,
+              "title": "Embarazo",
+              "type": "boolean"
+            },
+            "candidatas": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Candidatas"
+            },
+            "dias_evolucion": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Dias Evolucion"
+            }
+          },
+          "title": "diagnosticarArguments",
+          "type": "object"
+        }
+      },
+      "recomendar_medicamento": {
+        "roles_descubrimiento": [
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "recomendar_medicamento",
+        "description": "Recomienda únicamente medicamentos SEGUROS para el diagnóstico más\n        probable del paciente, con su dosis de referencia del catálogo (nunca\n        inventada). Devuelve también los medicamentos descartados con su motivo\n        (alergia, contraindicación, edad, embarazo o interacción) y si requiere\n        referencia médica. Nunca recomienda un medicamento contraindicado. Ante\n        signos de alarma antepone la referencia médica a cualquier recomendación.",
+        "inputSchema": {
+          "properties": {
+            "presentes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Presentes"
+            },
+            "ausentes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Ausentes"
+            },
+            "edad": {
+              "default": 30,
+              "title": "Edad",
+              "type": "integer"
+            },
+            "sexo": {
+              "default": "desconocido",
+              "title": "Sexo",
+              "type": "string"
+            },
+            "embarazo": {
+              "default": false,
+              "title": "Embarazo",
+              "type": "boolean"
+            },
+            "alergias": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Alergias"
+            },
+            "cronicas": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cronicas"
+            },
+            "tratamiento_actual": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Tratamiento Actual"
+            },
+            "candidatas": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Candidatas"
+            },
+            "dias_evolucion": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Dias Evolucion"
+            }
+          },
+          "title": "recomendar_medicamentoArguments",
+          "type": "object"
+        }
+      },
+      "verificar_interacciones": {
+        "roles_descubrimiento": [
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "verificar_interacciones",
+        "description": "Verifica, para cada medicamento indicado, si es seguro para el paciente:\n        revisa alergias, contraindicaciones (diagnóstico, crónicas o embarazo),\n        edad mínima e interacciones con su tratamiento actual. Cada medicamento\n        vuelve con 'seguro' y la lista de 'hallazgos' que lo descartarían. Acepta\n        el id del catálogo (p. ej. 'ibuprofeno_400') o el principio activo.",
+        "inputSchema": {
+          "properties": {
+            "medicamentos": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Medicamentos",
+              "type": "array"
+            },
+            "edad": {
+              "default": 30,
+              "title": "Edad",
+              "type": "integer"
+            },
+            "embarazo": {
+              "default": false,
+              "title": "Embarazo",
+              "type": "boolean"
+            },
+            "alergias": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Alergias"
+            },
+            "cronicas": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cronicas"
+            },
+            "tratamiento_actual": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Tratamiento Actual"
+            },
+            "candidatas": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Candidatas"
+            }
+          },
+          "required": [
+            "medicamentos"
+          ],
+          "title": "verificar_interaccionesArguments",
+          "type": "object"
+        }
+      },
+      "sugerir_alternativa": {
+        "roles_descubrimiento": [
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "sugerir_alternativa",
+        "description": "Propone alternativas seguras a un medicamento que no se puede usar, para\n        el cuadro del paciente: medicamentos indicados para su diagnóstico, sin\n        motivo de descarte, con distinto principio activo y, de preferencia, del\n        mismo propósito terapéutico. Si no hay alternativa segura, lo indica.",
+        "inputSchema": {
+          "properties": {
+            "medicamento": {
+              "title": "Medicamento",
+              "type": "string"
+            },
+            "presentes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Presentes"
+            },
+            "ausentes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Ausentes"
+            },
+            "edad": {
+              "default": 30,
+              "title": "Edad",
+              "type": "integer"
+            },
+            "sexo": {
+              "default": "desconocido",
+              "title": "Sexo",
+              "type": "string"
+            },
+            "embarazo": {
+              "default": false,
+              "title": "Embarazo",
+              "type": "boolean"
+            },
+            "alergias": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Alergias"
+            },
+            "cronicas": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cronicas"
+            },
+            "tratamiento_actual": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Tratamiento Actual"
+            },
+            "candidatas": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Candidatas"
+            },
+            "dias_evolucion": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Dias Evolucion"
+            }
+          },
+          "required": [
+            "medicamento"
+          ],
+          "title": "sugerir_alternativaArguments",
+          "type": "object"
+        }
+      },
+      "revisar_existencias": {
+        "roles_descubrimiento": [
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "revisar_existencias",
+        "description": "Revisa la disponibilidad de un medicamento en el inventario de la\n        farmacia. Consulta por MCP al servidor de Base de datos (:8004) con un token\n        de servicio; no decide el precio ni los permisos: eso lo aplica la base.",
+        "inputSchema": {
+          "properties": {
+            "medicamento": {
+              "title": "Medicamento",
+              "type": "string"
+            },
+            "sucursal_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Sucursal Id"
+            }
+          },
+          "required": [
+            "medicamento"
+          ],
+          "title": "revisar_existenciasArguments",
+          "type": "object"
+        }
+      }
+    },
+    "resources": {
+      "medicina://enfermedades": {
+        "roles_descubrimiento": [
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "enfermedades",
+        "title": "Catálogo de enfermedades",
+        "uri": "medicina://enfermedades",
+        "description": "Las enfermedades que el motor puede diagnosticar, con sus síntomas cardinales.",
+        "mimeType": "application/json"
+      },
+      "medicina://signos-alarma": {
+        "roles_descubrimiento": [
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "signos-alarma",
+        "title": "Signos de alarma",
+        "uri": "medicina://signos-alarma",
+        "description": "Signos y síntomas de alarma que obligan a referir al paciente a valoración médica.",
+        "mimeType": "application/json"
+      }
+    },
+    "resourceTemplates": {
+      "medicina://medicamentos/{principio_activo}": {
+        "roles_descubrimiento": [
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "medicamentos",
+        "title": "Medicamentos por principio activo",
+        "uriTemplate": "medicina://medicamentos/{principio_activo}",
+        "description": "Medicamentos del catálogo con ese principio activo: dosis, edad mínima, indicaciones, contraindicaciones e interacciones.",
+        "mimeType": "application/json"
+      }
+    },
+    "prompts": {
+      "consulta_paciente": {
+        "roles_descubrimiento": [
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "consulta_paciente",
+        "title": "Consulta de un paciente",
+        "description": "Guía para atender a un paciente: diagnosticar y recomendar con seguridad, citando las reglas y refiriendo ante signos de alarma.",
+        "arguments": [
+          {
+            "name": "sintomas",
+            "required": true
+          }
+        ]
+      },
+      "revisar_tratamiento": {
+        "roles_descubrimiento": [
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "revisar_tratamiento",
+        "title": "Revisar el tratamiento actual",
+        "description": "Guía para revisar la seguridad del tratamiento de un paciente y proponer alternativas.",
+        "arguments": [
+          {
+            "name": "medicamentos",
+            "required": true
+          },
+          {
+            "name": "condiciones",
+            "required": false
+          }
+        ]
+      }
+    }
+  },
+  "soporte": {
+    "tools": {
+      "buscar_producto": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "buscar_producto",
+        "title": "Buscar producto",
+        "description": "Busca productos del catálogo por significado y devuelve cada coincidencia con su fuente (documento y fila). Si nada supera el umbral de similitud, responde que no tiene información.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "consulta": {
+              "type": "string",
+              "description": "consulta del cliente en lenguaje natural, por ejemplo 'algo para la tos'"
+            },
+            "k": {
+              "type": "integer",
+              "description": "número máximo de resultados (por defecto 5)"
+            }
+          },
+          "required": [
+            "consulta"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "encontrado": {
+              "type": "boolean"
+            },
+            "resultados": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "texto": {
+                    "type": "string"
+                  },
+                  "fuente": {
+                    "type": "string"
+                  },
+                  "similitud": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "texto",
+                  "fuente",
+                  "similitud"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "mensaje": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "encontrado",
+            "resultados",
+            "mensaje"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": false
+        }
+      },
+      "consultar_politica": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "consultar_politica",
+        "title": "Consultar política",
+        "description": "Responde preguntas sobre las políticas de la farmacia (devoluciones, horarios, pagos, recetas, entregas, lealtad) citando el documento y la sección. Si no hay información suficiente, lo dice.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "pregunta": {
+              "type": "string",
+              "description": "pregunta sobre políticas: devoluciones, horarios, pagos, recetas, entregas, lealtad"
+            },
+            "k": {
+              "type": "integer",
+              "description": "número máximo de fragmentos (por defecto 3)"
+            }
+          },
+          "required": [
+            "pregunta"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "encontrado": {
+              "type": "boolean"
+            },
+            "resultados": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "texto": {
+                    "type": "string"
+                  },
+                  "fuente": {
+                    "type": "string"
+                  },
+                  "similitud": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "texto",
+                  "fuente",
+                  "similitud"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "mensaje": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "encontrado",
+            "resultados",
+            "mensaje"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": false
+        }
+      },
+      "consultar_precio": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "consultar_precio",
+        "title": "Consultar precio",
+        "description": "Devuelve el precio exacto de un producto del catálogo (opcionalmente de una presentación). Nunca aproxima: si el producto o la presentación no existen, responde que no tiene información.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "producto": {
+              "type": "string",
+              "description": "nombre del producto tal como aparece en el catálogo"
+            },
+            "presentacion": {
+              "type": "string",
+              "description": "presentación específica (opcional); si se omite se devuelven todas"
+            }
+          },
+          "required": [
+            "producto"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "encontrado": {
+              "type": "boolean"
+            },
+            "precios": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "producto": {
+                    "type": "string"
+                  },
+                  "presentacion": {
+                    "type": "string"
+                  },
+                  "precio": {
+                    "type": "string"
+                  },
+                  "fuente": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "producto",
+                  "presentacion",
+                  "precio",
+                  "fuente"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "mensaje": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "encontrado",
+            "precios",
+            "mensaje"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": false
+        }
+      },
+      "reindexar_catalogo": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "reindexar_catalogo",
+        "title": "Reindexar catálogo",
+        "description": "Reconstruye el índice vectorial del catálogo y las políticas. Modifica datos: solo el rol gerente puede ejecutarla. También está disponible por línea de comandos.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "ruta": {
+              "type": "string",
+              "description": "carpeta alternativa de datos (opcional); si se omite usa la configurada"
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "documentos": {
+              "type": "integer"
+            },
+            "fragmentos": {
+              "type": "integer"
+            },
+            "mensaje": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "documentos",
+            "fragmentos",
+            "mensaje"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "idempotentHint": false
+        }
+      }
+    },
+    "resources": {
+      "soporte://documentos": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "documentos",
+        "title": "Documentos fuente",
+        "uri": "soporte://documentos",
+        "description": "Lista de los documentos fuente (el catálogo y las políticas) con su tipo.",
+        "mimeType": "application/json"
+      },
+      "soporte://indice": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "indice",
+        "title": "Estado del índice",
+        "uri": "soporte://indice",
+        "description": "Estado del índice vectorial: fecha de la última indexación, cuántos documentos y fragmentos contiene, el modelo de embeddings, el tamaño de fragmento y el umbral de similitud.",
+        "mimeType": "application/json"
+      }
+    },
+    "resourceTemplates": {
+      "soporte://documentos/{id}": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "documento",
+        "title": "Documento fuente",
+        "uriTemplate": "soporte://documentos/{id}",
+        "description": "Contenido completo de un documento fuente, identificado por su nombre de archivo (p. ej. soporte://documentos/02_devoluciones.md)."
+      }
+    },
+    "prompts": {
+      "atencion_cliente": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "atencion_cliente",
+        "title": "Atención al cliente",
+        "description": "Guía para responder la pregunta de un cliente usando solo las tools de Soporte y citando la fuente.",
+        "arguments": [
+          {
+            "name": "pregunta",
+            "description": "la pregunta del cliente",
+            "required": true
+          }
+        ]
+      },
+      "comparar_productos": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "comparar_productos",
+        "title": "Comparar productos",
+        "description": "Guía para comparar dos productos del catálogo (precio y características) citando la fuente de cada dato.",
+        "arguments": [
+          {
+            "name": "producto_a",
+            "description": "primer producto a comparar",
+            "required": true
+          },
+          {
+            "name": "producto_b",
+            "description": "segundo producto a comparar",
+            "required": true
+          }
+        ]
+      }
+    }
+  },
+  "marketing": {
+    "tools": {
+      "productos_relacionados": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "productos_relacionados",
+        "description": "Productos que se compran junto con el indicado según las reglas de asociación (soporte, confianza y lift). Para el rol cliente excluye productos con receta y sin disponibilidad.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "producto": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Nombre del producto de referencia."
+            },
+            "n": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 5,
+              "description": "Número máximo de recomendaciones a devolver (por defecto 5)."
+            }
+          },
+          "required": [
+            "producto"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      "evaluar_k": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "evaluar_k",
+        "description": "Calcula para cada k en [k_min, k_max] la inercia (método del codo) y el coeficiente de silueta sobre variables escaladas, y devuelve el k sugerido con su justificación.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "k_min": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 30,
+              "default": 2,
+              "description": "Cantidad mínima de segmentos a evaluar (mínimo 2)."
+            },
+            "k_max": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 30,
+              "default": 10,
+              "description": "Cantidad máxima de segmentos a evaluar (por defecto 10)."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      "segmentar_clientes": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "segmentar_clientes",
+        "description": "Ejecuta K-means sobre los clientes con variables estandarizadas Z-score para el valor k elegido en vivo (sin valor fijo en código). Devuelve segmentacion_id, silueta, inercia, tamaños y centroides originales.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "k": {
+              "type": "integer",
+              "minimum": 2,
+              "description": "Número de segmentos elegido por el usuario o por evaluar_k."
+            },
+            "variables": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Lista opcional de variables a utilizar; si se omite usa todas."
+            }
+          },
+          "required": [
+            "k"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      "describir_segmento": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "describir_segmento",
+        "description": "Devuelve el perfil detallado de un segmento de la segmentación actual: recencia, frecuencia y monto promedio, categorías, sucursales principales, uso de promociones y nombre propuesto.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "segmento_id": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Identificador numérico del segmento (0 a k-1)."
+            }
+          },
+          "required": [
+            "segmento_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      "segmento_de_cliente": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "segmento_de_cliente",
+        "description": "Devuelve el segmento asignado a un cliente específico en la segmentación actual y la distancia a su centroide escalado.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "cliente_id": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Identificador del cliente en la base de la farmacia."
+            }
+          },
+          "required": [
+            "cliente_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      "riesgo_abandono": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "riesgo_abandono",
+        "description": "Calcula la probabilidad de abandono de un cliente usando el modelo ONNX de Fase 2 cargado al iniciar, indica si supera el umbral, versión, fecha de corte y variables que más pesan en su caso.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "cliente_id": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Identificador del cliente a evaluar."
+            }
+          },
+          "required": [
+            "cliente_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      "clientes_en_riesgo": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "clientes_en_riesgo",
+        "description": "Lista los n clientes con mayor probabilidad de abandono por encima del umbral según el modelo ONNX vigente (opcionalmente filtrado por segmento), reportando versión y fecha de corte.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "n": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 20,
+              "description": "Cantidad máxima de clientes en riesgo a devolver (por defecto 20)."
+            },
+            "segmento_id": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Segmento opcional para filtrar resultados de la segmentación actual."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      "proponer_campana": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "proponer_campana",
+        "description": "Propone una campaña de marketing concreta para un segmento (objetivo, productos, canal, descuento, mensaje y métrica de éxito) justificada con el perfil del segmento.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "segmento_id": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Identificador del segmento de la segmentación actual."
+            },
+            "objetivo": {
+              "type": "string",
+              "description": "Objetivo comercial opcional (por ejemplo: retención o ticket promedio)."
+            }
+          },
+          "required": [
+            "segmento_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      }
+    },
+    "resources": {
+      "marketing://variables": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "variables_clustering",
+        "title": "Variables de clustering RFM y comportamiento",
+        "uri": "marketing://variables",
+        "description": "Definición de cada variable usada en la segmentación, cómo se calcula desde PostgreSQL y cómo se estandariza con Z-score.",
+        "mimeType": "application/json"
+      },
+      "marketing://segmentacion/actual": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "segmentacion_actual",
+        "title": "Segmentación actual de clientes",
+        "uri": "marketing://segmentacion/actual",
+        "description": "Última segmentación ejecutada: k, silueta, inercia, fecha, tamaño y nombre de cada segmento.",
+        "mimeType": "application/json"
+      },
+      "marketing://modelos/abandono": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "modelo_abandono",
+        "title": "Ficha del modelo de abandono",
+        "uri": "marketing://modelos/abandono",
+        "description": "Metadatos, versión, fecha de corte, horizonte, umbral, métricas y matriz de confusión del modelo de abandono en ONNX.",
+        "mimeType": "application/json"
+      },
+      "marketing://reglas-asociacion": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "reglas_asociacion",
+        "title": "Reglas de asociación vigentes",
+        "uri": "marketing://reglas-asociacion",
+        "description": "Reglas principales (soporte, confianza y lift > 1) con versión, fecha de corte y mínimos configurados.",
+        "mimeType": "application/json"
+      }
+    },
+    "resourceTemplates": {
+      "marketing://segmentos/{id}": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "segmento_detalle",
+        "title": "Perfil y campaña de un segmento",
+        "uriTemplate": "marketing://segmentos/{id}",
+        "description": "Perfil completo del segmento indicado y su propuesta de campaña.",
+        "mimeType": "application/json"
+      }
+    },
+    "prompts": {
+      "plan_de_campanas": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "plan_de_campanas",
+        "title": "Plan de campañas mensual",
+        "description": "Encadena evaluar_k, segmentar_clientes, describir_segmento y proponer_campana para construir el plan de campañas del mes.",
+        "arguments": [
+          {
+            "name": "mes",
+            "description": "Mes o periodo objetivo para el plan de campañas.",
+            "required": true
+          }
+        ]
+      },
+      "explicar_segmentacion": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "explicar_segmentacion",
+        "title": "Explicación gerencial de segmentación",
+        "description": "Plantilla para explicar a gerencia, sin tecnicismos ni jerga estadística, por qué se eligió k y qué distingue a cada segmento."
+      },
+      "plan_de_retencion": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "plan_de_retencion",
+        "title": "Plan de retención de clientes en riesgo",
+        "description": "Encadena clientes_en_riesgo, describir_segmento y proponer_campana para diseñar acciones contra el abandono.",
+        "arguments": [
+          {
+            "name": "segmento_id",
+            "description": "Identificador de segmento opcional para enfocar la campaña de retención.",
+            "required": false
+          }
+        ]
+      }
+    }
+  },
+  "base_datos": {
+    "tools": {
+      "consultar": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "consultar",
+        "title": "Ejecutar consulta SELECT",
+        "description": "Ejecuta una única sentencia SELECT sobre la base de la farmacia en una transacción de solo lectura (límite máximo 500 filas, timeout 5 segundos) con el usuario de BD del rol.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sql": {
+              "type": "string",
+              "description": "sentencia SELECT única en dialecto PostgreSQL"
+            },
+            "limite": {
+              "type": "integer",
+              "description": "número máximo de filas a devolver (por defecto 100, máximo 500)"
+            }
+          },
+          "required": [
+            "sql"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "columnas": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "filas": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "num_filas": {
+              "type": "integer"
+            },
+            "limite_aplicado": {
+              "type": "integer"
+            },
+            "truncado": {
+              "type": "boolean"
+            },
+            "sql_ejecutado": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "columnas",
+            "filas",
+            "num_filas",
+            "limite_aplicado",
+            "truncado",
+            "sql_ejecutado"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "describir_vista": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "describir_vista",
+        "title": "Describir vista o tabla",
+        "description": "Devuelve las columnas, tipos de dato, descripciones y una consulta de ejemplo de una vista o tabla visible para el rol actual.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "nombre": {
+              "type": "string",
+              "description": "nombre de la vista o tabla visible para el rol (por ejemplo v_catalogo_publico)"
+            }
+          },
+          "required": [
+            "nombre"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "nombre": {
+              "type": "string"
+            },
+            "tipo": {
+              "type": "string"
+            },
+            "descripcion": {
+              "type": "string"
+            },
+            "columnas": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "nombre": {
+                    "type": "string"
+                  },
+                  "tipo": {
+                    "type": "string"
+                  },
+                  "nulo": {
+                    "type": "boolean"
+                  },
+                  "descripcion": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "nombre",
+                  "tipo",
+                  "nulo",
+                  "descripcion"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "consulta_ejemplo": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "nombre",
+            "tipo",
+            "descripcion",
+            "columnas",
+            "consulta_ejemplo"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "listar_vistas": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "listar_vistas",
+        "title": "Listar vistas disponibles",
+        "description": "Lista las vistas y tablas del esquema farmacia que el rol del usuario autenticado tiene permiso de leer en PostgreSQL.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "rol": {
+              "type": "string"
+            },
+            "vistas": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "nombre": {
+                    "type": "string"
+                  },
+                  "tipo": {
+                    "type": "string"
+                  },
+                  "descripcion": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "nombre",
+                  "tipo",
+                  "descripcion"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "total": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "rol",
+            "vistas",
+            "total"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "explicar_consulta": {
+        "roles_descubrimiento": [
+          "gerente"
+        ],
+        "name": "explicar_consulta",
+        "title": "Explicar plan de consulta",
+        "description": "Muestra el plan de ejecución estimado por PostgreSQL (EXPLAIN sin ANALYZE) para una consulta SELECT. Solo disponible para el rol gerente.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sql": {
+              "type": "string",
+              "description": "sentencia SELECT única cuyo plan de ejecución se desea inspeccionar (sin ANALYZE)"
+            }
+          },
+          "required": [
+            "sql"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "sql_ejecutado": {
+              "type": "string"
+            },
+            "plan": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "sql_ejecutado",
+            "plan"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "resources": {
+      "bd://vistas": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "vistas",
+        "title": "Vistas disponibles por rol",
+        "uri": "bd://vistas",
+        "description": "Lista de las vistas y tablas visibles para el rol actual con una línea de descripción cada una.",
+        "mimeType": "application/json"
+      }
+    },
+    "resourceTemplates": {
+      "bd://vistas/{nombre}": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "vista_detalle",
+        "title": "Definición de vista",
+        "uriTemplate": "bd://vistas/{nombre}",
+        "description": "Esquema de una vista visible (columnas, tipos y ejemplo de consulta), por ejemplo bd://vistas/v_catalogo_publico.",
+        "mimeType": "application/json"
+      }
+    },
+    "prompts": {
+      "pregunta_a_sql": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "pregunta_a_sql",
+        "title": "Pregunta a SQL en solo lectura",
+        "description": "Guía para traducir una pregunta del usuario a una consulta SELECT segura revisando antes las vistas y columnas disponibles.",
+        "arguments": [
+          {
+            "name": "pregunta",
+            "description": "pregunta en lenguaje natural que se desea responder consultando la base de datos",
+            "required": true
+          }
+        ]
+      }
+    }
+  },
+  "citas": {
+    "tools": {
+      "listar_servicios": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "listar_servicios",
+        "description": "Lista los servicios, su duración y las sucursales y horarios donde se ofrecen.",
+        "inputSchema": {
+          "properties": {},
+          "title": "listar_serviciosArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "$defs": {
+            "Horario": {
+              "properties": {
+                "sucursal_id": {
+                  "title": "Sucursal Id",
+                  "type": "integer"
+                },
+                "sucursal": {
+                  "title": "Sucursal",
+                  "type": "string"
+                },
+                "dia_semana": {
+                  "title": "Dia Semana",
+                  "type": "integer"
+                },
+                "desde": {
+                  "title": "Desde",
+                  "type": "string"
+                },
+                "hasta": {
+                  "title": "Hasta",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sucursal_id",
+                "sucursal",
+                "dia_semana",
+                "desde",
+                "hasta"
+              ],
+              "title": "Horario",
+              "type": "object"
+            },
+            "Servicio": {
+              "properties": {
+                "servicio_id": {
+                  "title": "Servicio Id",
+                  "type": "string"
+                },
+                "nombre": {
+                  "title": "Nombre",
+                  "type": "string"
+                },
+                "duracion_min": {
+                  "title": "Duracion Min",
+                  "type": "integer"
+                },
+                "plazo_cancelacion_horas": {
+                  "title": "Plazo Cancelacion Horas",
+                  "type": "integer"
+                },
+                "horarios": {
+                  "items": {
+                    "$ref": "#/$defs/Horario"
+                  },
+                  "title": "Horarios",
+                  "type": "array"
+                }
+              },
+              "required": [
+                "servicio_id",
+                "nombre",
+                "duracion_min",
+                "plazo_cancelacion_horas",
+                "horarios"
+              ],
+              "title": "Servicio",
+              "type": "object"
+            }
+          },
+          "properties": {
+            "result": {
+              "items": {
+                "$ref": "#/$defs/Servicio"
+              },
+              "title": "Result",
+              "type": "array"
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "title": "listar_serviciosOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      "consultar_disponibilidad": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "consultar_disponibilidad",
+        "description": "Busca espacios libres para un servicio y sucursal, en una fecha local AAAA-MM-DD.",
+        "inputSchema": {
+          "properties": {
+            "servicio": {
+              "title": "Servicio",
+              "type": "string"
+            },
+            "sucursal": {
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647,
+              "title": "Sucursal",
+              "type": "integer"
+            },
+            "fecha": {
+              "format": "date",
+              "title": "Fecha",
+              "type": "string"
+            }
+          },
+          "required": [
+            "servicio",
+            "sucursal",
+            "fecha"
+          ],
+          "title": "consultar_disponibilidadArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "properties": {
+            "result": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Result",
+              "type": "array"
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "title": "consultar_disponibilidadOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": true
+        }
+      },
+      "agendar_cita": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico"
+        ],
+        "name": "agendar_cita",
+        "description": "Reserva un horario futuro tras confirmar con el usuario. Inicio ISO en America/Guatemala si no se indica zona. Solo el farmacéutico indica el cliente_id.",
+        "inputSchema": {
+          "properties": {
+            "servicio": {
+              "title": "Servicio",
+              "type": "string"
+            },
+            "sucursal": {
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647,
+              "title": "Sucursal",
+              "type": "integer"
+            },
+            "inicio": {
+              "format": "date-time",
+              "title": "Inicio",
+              "type": "string"
+            },
+            "cliente_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cliente Id"
+            }
+          },
+          "required": [
+            "servicio",
+            "sucursal",
+            "inicio"
+          ],
+          "title": "agendar_citaArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "properties": {
+            "cita_id": {
+              "title": "Cita Id",
+              "type": "integer"
+            },
+            "inicio": {
+              "title": "Inicio",
+              "type": "string"
+            },
+            "fin": {
+              "title": "Fin",
+              "type": "string"
+            }
+          },
+          "required": [
+            "cita_id",
+            "inicio",
+            "fin"
+          ],
+          "title": "Alta",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        }
+      },
+      "mis_citas": {
+        "roles_descubrimiento": [
+          "cliente"
+        ],
+        "name": "mis_citas",
+        "description": "Muestra las próximas citas activas del cliente autenticado.",
+        "inputSchema": {
+          "properties": {},
+          "title": "mis_citasArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "$defs": {
+            "Cita": {
+              "properties": {
+                "cita_id": {
+                  "title": "Cita Id",
+                  "type": "integer"
+                },
+                "cliente_id": {
+                  "title": "Cliente Id",
+                  "type": "integer"
+                },
+                "sucursal_id": {
+                  "title": "Sucursal Id",
+                  "type": "integer"
+                },
+                "servicio_id": {
+                  "title": "Servicio Id",
+                  "type": "string"
+                },
+                "inicio": {
+                  "format": "date-time",
+                  "title": "Inicio",
+                  "type": "string"
+                },
+                "fin": {
+                  "format": "date-time",
+                  "title": "Fin",
+                  "type": "string"
+                },
+                "estado": {
+                  "title": "Estado",
+                  "type": "string"
+                },
+                "asistio": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Asistio"
+                }
+              },
+              "required": [
+                "cita_id",
+                "cliente_id",
+                "sucursal_id",
+                "servicio_id",
+                "inicio",
+                "fin",
+                "estado",
+                "asistio"
+              ],
+              "title": "Cita",
+              "type": "object"
+            }
+          },
+          "properties": {
+            "result": {
+              "items": {
+                "$ref": "#/$defs/Cita"
+              },
+              "title": "Result",
+              "type": "array"
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "title": "mis_citasOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      "cancelar_cita": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico"
+        ],
+        "name": "cancelar_cita",
+        "description": "Cancela una cita visible para el usuario dentro del plazo del servicio. Pide confirmación antes de llamarla.",
+        "inputSchema": {
+          "properties": {
+            "cita_id": {
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Cita Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "cita_id"
+          ],
+          "title": "cancelar_citaArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "properties": {
+            "cita_id": {
+              "title": "Cita Id",
+              "type": "integer"
+            },
+            "estado": {
+              "title": "Estado",
+              "type": "string"
+            }
+          },
+          "required": [
+            "cita_id",
+            "estado"
+          ],
+          "title": "Cancelacion",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        }
+      },
+      "agenda_sucursal": {
+        "roles_descubrimiento": [
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "agenda_sucursal",
+        "description": "Consulta la agenda de una sucursal en una fecha local AAAA-MM-DD. Solo para personal autorizado.",
+        "inputSchema": {
+          "properties": {
+            "sucursal": {
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647,
+              "title": "Sucursal",
+              "type": "integer"
+            },
+            "fecha": {
+              "format": "date",
+              "title": "Fecha",
+              "type": "string"
+            }
+          },
+          "required": [
+            "sucursal",
+            "fecha"
+          ],
+          "title": "agenda_sucursalArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "$defs": {
+            "Cita": {
+              "properties": {
+                "cita_id": {
+                  "title": "Cita Id",
+                  "type": "integer"
+                },
+                "cliente_id": {
+                  "title": "Cliente Id",
+                  "type": "integer"
+                },
+                "sucursal_id": {
+                  "title": "Sucursal Id",
+                  "type": "integer"
+                },
+                "servicio_id": {
+                  "title": "Servicio Id",
+                  "type": "string"
+                },
+                "inicio": {
+                  "format": "date-time",
+                  "title": "Inicio",
+                  "type": "string"
+                },
+                "fin": {
+                  "format": "date-time",
+                  "title": "Fin",
+                  "type": "string"
+                },
+                "estado": {
+                  "title": "Estado",
+                  "type": "string"
+                },
+                "asistio": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Asistio"
+                }
+              },
+              "required": [
+                "cita_id",
+                "cliente_id",
+                "sucursal_id",
+                "servicio_id",
+                "inicio",
+                "fin",
+                "estado",
+                "asistio"
+              ],
+              "title": "Cita",
+              "type": "object"
+            }
+          },
+          "properties": {
+            "result": {
+              "items": {
+                "$ref": "#/$defs/Cita"
+              },
+              "title": "Result",
+              "type": "array"
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "title": "agenda_sucursalOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      "registrar_asistencia": {
+        "roles_descubrimiento": [
+          "farmaceutico"
+        ],
+        "name": "registrar_asistencia",
+        "description": "Registra asistencia o inasistencia de una cita de la sucursal. Pide confirmación antes de llamarla.",
+        "inputSchema": {
+          "properties": {
+            "cita_id": {
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Cita Id",
+              "type": "integer"
+            },
+            "asistio": {
+              "title": "Asistio",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "cita_id",
+            "asistio"
+          ],
+          "title": "registrar_asistenciaArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "properties": {
+            "cita_id": {
+              "title": "Cita Id",
+              "type": "integer"
+            },
+            "asistio": {
+              "title": "Asistio",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "cita_id",
+            "asistio"
+          ],
+          "title": "Asistencia",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        }
+      }
+    },
+    "resources": {
+      "citas://servicios": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "servicios",
+        "uri": "citas://servicios",
+        "description": "Catálogo de servicios, duración, sucursales y horarios de atención.",
+        "mimeType": "application/json"
+      },
+      "citas://politica-cancelacion": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "politica_cancelacion",
+        "uri": "citas://politica-cancelacion",
+        "description": "Condiciones y anticipación exigida por servicio para cancelar o reprogramar.",
+        "mimeType": "application/json"
+      }
+    },
+    "resourceTemplates": {
+      "citas://agenda/{sucursal}/{fecha}": {
+        "roles_descubrimiento": [
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "agenda_del_dia",
+        "uriTemplate": "citas://agenda/{sucursal}/{fecha}",
+        "description": "Agenda de una sucursal para una fecha local AAAA-MM-DD.",
+        "mimeType": "application/json"
+      }
+    },
+    "prompts": {
+      "agendar_guiado": {
+        "roles_descubrimiento": [
+          "cliente",
+          "farmaceutico"
+        ],
+        "name": "agendar_guiado",
+        "description": "Guía al usuario desde la selección del servicio hasta la confirmación de la cita.",
+        "arguments": [
+          {
+            "name": "servicio",
+            "required": true
+          }
+        ]
+      },
+      "resumen_agenda": {
+        "roles_descubrimiento": [
+          "farmaceutico",
+          "gerente"
+        ],
+        "name": "resumen_agenda",
+        "description": "Prepara un resumen de citas, disponibilidad y asistencia de una sucursal.",
+        "arguments": [
+          {
+            "name": "sucursal",
+            "required": true
+          },
+          {
+            "name": "fecha",
+            "required": true
+          }
+        ]
+      }
+    }
+  }
+}
