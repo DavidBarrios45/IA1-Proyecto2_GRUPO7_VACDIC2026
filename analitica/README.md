@@ -52,5 +52,5 @@ el directorio temporal de los artefactos. Al terminar todas las etapas se
 publican los archivos definidos en el [contrato de modelos](../models/README.md).
 `tiempos.json` registra la duración y el resultado de cada etapa.
 
-`analitica/pipeline/requirements.txt` incluye las dependencias de M9, M10 y
-M12. Las dependencias de M11 se integrarán con su implementación.
+`analitica/pipeline/requirements.txt` incluye las dependencias de M9, M10,
+M11 y M12 para ejecutar el orquestador completo en un entorno único.
