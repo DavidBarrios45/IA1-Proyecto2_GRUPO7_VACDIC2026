@@ -1,8 +1,9 @@
 import { createHmac } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -365,6 +366,321 @@ describe("Integración de artefactos reales de models/ (ONNX de M11 + reglas.jso
     } finally {
       await cliente.close();
       await gerente.close();
+    }
+  });
+});
+
+describe("Verificación tras reinicio con modelos nuevos y decisión de k en vivo (#50)", () => {
+  const clientesSegmentacion: FilaClienteAbandonoBD[] = [
+    // Grupo 1: frecuentes de alto valor (recencia baja, monto alto)
+    ...[1, 2, 3].map((i) => ({
+      cliente_id: i,
+      nombre: `Frecuente ${i}`,
+      afiliado_lealtad: true,
+      recencia_dias: 3 + i,
+      frecuencia_compras: 28 + i,
+      frecuencia_total: 28 + i,
+      frecuencia_90d: 8,
+      frecuencia_30d: 3,
+      monto_total: 3800 + i * 150,
+      monto_90d: 1000,
+      ticket_promedio: 135,
+      tendencia_compras_90d: 2,
+      intervalo_promedio_dias: 10,
+      ratio_recencia_intervalo: 0.4,
+      uso_promociones_pct: 5,
+      descuento_promedio_pct: 1,
+      diversidad_categorias: 7,
+      antiguedad_dias: 410,
+      categoria_principal: "vitaminas",
+      sucursal_habitual: "Zona 10",
+      sucursal_habitual_id: 2,
+    })),
+    // Grupo 2: sensibles a promociones (recencia media, uso alto de promos)
+    ...[4, 5, 6].map((i) => ({
+      cliente_id: i,
+      nombre: `Promocional ${i}`,
+      afiliado_lealtad: true,
+      recencia_dias: 28 + i,
+      frecuencia_compras: 14 + (i - 4),
+      frecuencia_total: 14 + (i - 4),
+      frecuencia_90d: 3,
+      frecuencia_30d: 1,
+      monto_total: 1100 + i * 40,
+      monto_90d: 280,
+      ticket_promedio: 78,
+      tendencia_compras_90d: 0,
+      intervalo_promedio_dias: 22,
+      ratio_recencia_intervalo: 1.3,
+      uso_promociones_pct: 75,
+      descuento_promedio_pct: 14,
+      diversidad_categorias: 4,
+      antiguedad_dias: 360,
+      categoria_principal: "analgésico",
+      sucursal_habitual: "Zona 1",
+      sucursal_habitual_id: 1,
+    })),
+    // Grupo 3: en enfriamiento / riesgo alto de abandono
+    ...[7, 8, 9].map((i) => ({
+      cliente_id: i,
+      nombre: `Riesgo ${i}`,
+      afiliado_lealtad: false,
+      recencia_dias: 155 + i * 5,
+      frecuencia_compras: 3,
+      frecuencia_total: 3,
+      frecuencia_90d: 0,
+      frecuencia_30d: 0,
+      monto_total: 190 + i * 10,
+      monto_90d: 0,
+      ticket_promedio: 65,
+      tendencia_compras_90d: -3,
+      intervalo_promedio_dias: 45,
+      ratio_recencia_intervalo: 3.6,
+      uso_promociones_pct: 0,
+      descuento_promedio_pct: 0,
+      diversidad_categorias: 2,
+      antiguedad_dias: 340,
+      categoria_principal: "antigripal",
+      sucursal_habitual: "Escuintla",
+      sucursal_habitual_id: 4,
+    })),
+  ];
+
+  const catalogoAlterno: ProductoCatalogoBD[] = [
+    {
+      producto_id: 5,
+      nombre: "Antigripal",
+      categoria: "antigripal",
+      precio_venta: 25,
+      requiere_receta: false,
+      disponible: true,
+      sucursales_disponibles: "Zona 1, Zona 10",
+    },
+    {
+      producto_id: 7,
+      nombre: "Pañuelos desechables",
+      categoria: "cuidado personal",
+      precio_venta: 12,
+      requiere_receta: false,
+      disponible: true,
+      sucursales_disponibles: "Zona 1",
+    },
+    {
+      producto_id: 8,
+      nombre: "Vitamina C",
+      categoria: "vitaminas",
+      precio_venta: 30,
+      requiere_receta: false,
+      disponible: true,
+      sucursales_disponibles: "Zona 10",
+    },
+  ];
+
+  const fuenteAlterna: FuenteDatosMarketing = {
+    obtenerClientesAgregados: async () => ({
+      fechaReferencia: "2026-11-20",
+      clientes: clientesSegmentacion,
+    }),
+    obtenerClientesAbandono: async () => ({
+      fechaReferencia: "2026-11-20",
+      clientes: clientesSegmentacion,
+    }),
+    obtenerCatalogoPublico: async () => catalogoAlterno,
+  };
+
+  async function iniciarInstancia(dirModels: string): Promise<{ srv: Server; url: string }> {
+    const modelos = new CargadorModelos(dirModels);
+    await modelos.cargarAlInicio();
+    const validador = new ValidadorJWT(SECRETO, []);
+    const motor = new MotorClustering(fuenteAlterna);
+    const srv = crearServidorHTTPMarketing({
+      validador,
+      motor,
+      fuente: fuenteAlterna,
+      modelos,
+    });
+    await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+    const addr = srv.address() as AddressInfo;
+    return { srv, url: `http://127.0.0.1:${addr.port}/mcp` };
+  }
+
+  async function detenerInstancia(srv: Server): Promise<void> {
+    await new Promise<void>((r) => srv.close(() => r()));
+  }
+
+  it("carga artefactos nuevos al reiniciar, reporta versión/fecha nuevas y decide k en vivo", async () => {
+    const dirTmp = await mkdtemp(join(tmpdir(), "marketing-reinicio-50-"));
+    const tkGerente = firmar({
+      rol: "gerente",
+      user_id: "1",
+      cliente_id: null,
+      sucursal_id: null,
+      exp: Math.floor(Date.now() / 1000) + 300,
+    });
+
+    try {
+      await cp(resolve(MODELS_REALES_DIR, "abandono"), join(dirTmp, "abandono"), {
+        recursive: true,
+      });
+      await cp(resolve(MODELS_REALES_DIR, "reglas"), join(dirTmp, "reglas"), {
+        recursive: true,
+      });
+
+      const metricsOrigAb = JSON.parse(
+        await readFile(join(dirTmp, "abandono", "metrics.json"), "utf-8"),
+      ) as Record<string, unknown>;
+      const metricsOrigReg = JSON.parse(
+        await readFile(join(dirTmp, "reglas", "metrics.json"), "utf-8"),
+      ) as Record<string, unknown>;
+
+      // 1) Primera instancia con los modelos originales
+      const inst1 = await iniciarInstancia(dirTmp);
+      try {
+        const cli1 = await conectarCliente(inst1.url, tkGerente);
+        try {
+          const r1 = parsearTool(
+            await cli1.callTool({
+              name: "riesgo_abandono",
+              arguments: { cliente_id: 7 },
+            }),
+          );
+          expect(r1.version).toBe(metricsOrigAb.version);
+          expect(r1.fecha_corte).toBe(metricsOrigAb.fecha_corte);
+        } finally {
+          await cli1.close();
+        }
+      } finally {
+        await detenerInstancia(inst1.srv);
+      }
+
+      // 2) Simula reentrenamiento del pipeline sobre base alterna (nueva versión y fecha de corte)
+      const nuevaVersion = "2.0.0-alterna";
+      const nuevaFechaAbandono = "2026-11-15";
+      const nuevaFechaReglas = "2026-11-10";
+
+      await writeFile(
+        join(dirTmp, "abandono", "metrics.json"),
+        JSON.stringify(
+          {
+            ...metricsOrigAb,
+            version: nuevaVersion,
+            fecha_corte: nuevaFechaAbandono,
+          },
+          null,
+          2,
+        ),
+        "utf-8",
+      );
+      await writeFile(
+        join(dirTmp, "reglas", "metrics.json"),
+        JSON.stringify(
+          {
+            ...metricsOrigReg,
+            version: nuevaVersion,
+            fecha_corte: nuevaFechaReglas,
+          },
+          null,
+          2,
+        ),
+        "utf-8",
+      );
+      const reglasCrudas = JSON.parse(
+        await readFile(join(dirTmp, "reglas", "reglas.json"), "utf-8"),
+      ) as Array<Record<string, unknown>>;
+      const reglasNuevas = [
+        ...reglasCrudas,
+        {
+          antecedente: ["Pañuelos desechables"],
+          consecuente: ["Vitamina C"],
+          soporte: 0.12,
+          confianza: 0.72,
+          lift: 2.4,
+        },
+      ];
+      await writeFile(
+        join(dirTmp, "reglas", "reglas.json"),
+        JSON.stringify(reglasNuevas, null, 2),
+        "utf-8",
+      );
+
+      // 3) Reinicio de Marketing apuntando al mismo directorio models/
+      const inst2 = await iniciarInstancia(dirTmp);
+      try {
+        const cli2 = await conectarCliente(inst2.url, tkGerente);
+        try {
+          const riesgo = parsearTool(
+            await cli2.callTool({
+              name: "riesgo_abandono",
+              arguments: { cliente_id: 7 },
+            }),
+          );
+          expect(riesgo.version).toBe(nuevaVersion);
+          expect(riesgo.fecha_corte).toBe(nuevaFechaAbandono);
+          expect(riesgo.en_riesgo).toBe(true);
+
+          const enRiesgo = parsearTool(
+            await cli2.callTool({
+              name: "clientes_en_riesgo",
+              arguments: { n: 5 },
+            }),
+          );
+          expect(enRiesgo.version).toBe(nuevaVersion);
+          expect(enRiesgo.fecha_corte).toBe(nuevaFechaAbandono);
+          expect(Number(enRiesgo.total_en_riesgo)).toBeGreaterThanOrEqual(3);
+
+          const rel = parsearTool(
+            await cli2.callTool({
+              name: "productos_relacionados",
+              arguments: { producto: "Pañuelos desechables", n: 5 },
+            }),
+          );
+          expect(rel.version).toBe(nuevaVersion);
+          expect(rel.fecha_corte).toBe(nuevaFechaReglas);
+          const prodsRel = (
+            rel.recomendaciones as Array<{ producto: string }>
+          ).map((r) => r.producto);
+          expect(prodsRel).toContain("Antigripal");
+          expect(prodsRel).toContain("Vitamina C");
+
+          // 4) Segmentación con k decidido en vivo (evaluar_k -> segmentar_clientes -> describir_segmento)
+          const evalK = parsearTool(
+            await cli2.callTool({
+              name: "evaluar_k",
+              arguments: { k_min: 2, k_max: 4 },
+            }),
+          );
+          const kElegido = Number(evalK.k_sugerido);
+          expect(kElegido).toBeGreaterThanOrEqual(2);
+          expect(kElegido).toBeLessThanOrEqual(4);
+          expect(
+            (evalK.tabla as Array<{ k: number; inercia: number; silueta: number }>).length,
+          ).toBe(3);
+
+          const seg = parsearTool(
+            await cli2.callTool({
+              name: "segmentar_clientes",
+              arguments: { k: kElegido },
+            }),
+          );
+          expect(seg.k).toBe(kElegido);
+          expect(seg.total_clientes).toBe(clientesSegmentacion.length);
+
+          const desc = parsearTool(
+            await cli2.callTool({
+              name: "describir_segmento",
+              arguments: { segmento_id: 0 },
+            }),
+          );
+          expect(desc.segmento_id).toBe(0);
+          expect(Number(desc.tamano)).toBeGreaterThan(0);
+        } finally {
+          await cli2.close();
+        }
+      } finally {
+        await detenerInstancia(inst2.srv);
+      }
+    } finally {
+      await rm(dirTmp, { recursive: true, force: true });
     }
   });
 });
