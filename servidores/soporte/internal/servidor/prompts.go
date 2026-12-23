@@ -41,7 +41,8 @@ func promptAtencionCliente(_ context.Context, req *mcp.GetPromptRequest) (*mcp.G
 			"(buscar_producto, consultar_precio y consultar_politica). Reglas:\n"+
 			"- Cita siempre la fuente (documento y fila o sección) de cada dato.\n"+
 			"- Si las tools no devuelven información suficiente, responde «no lo sé»; nunca inventes datos ni precios.\n"+
-			"- Para precios usa consultar_precio y da el valor exacto del catálogo; no lo aproximes.\n\n"+
+			"- Para precios usa consultar_precio y da el valor exacto del catálogo; no lo aproximes.\n"+
+			"- No das diagnósticos ni recomiendas medicamentos a partir de síntomas; para eso está el farmacéutico. Si el cliente pide un diagnóstico o qué tomar, acláralo y limítate a buscar productos del catálogo si procede.\n\n"+
 			"Pregunta del cliente: %s", pregunta)
 	return mensajeUsuario(texto), nil
 }
