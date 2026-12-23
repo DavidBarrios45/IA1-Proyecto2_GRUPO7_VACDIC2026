@@ -125,6 +125,30 @@ test(datos_insuficientes_no_diagnostican) :-
     assertion(Dx == null),
     assertion(Ref == true).
 
+% --- Interaccion ENTRE los medicamentos de la propia lista -------------------
+% La tool verificar_interacciones debe cruzar los medicamentos pedidos entre si,
+% no solo contra el tratamiento_actual: ibuprofeno + warfarina en la misma lista
+% deben marcar al ibuprofeno como no seguro por interaccion con warfarina.
+test(interaccion_entre_medicamentos_de_la_lista) :-
+    verificar_medicamentos_json(
+        '{"medicamentos":["ibuprofeno_400","warfarina"]}', Json),
+    atom_json_dict(Json, R, [value_string_as(atom)]),
+    get_dict(medicamentos, R, Meds),
+    once(( member(Ibu, Meds), get_dict(medicamento, Ibu, ibuprofeno_400) )),
+    assertion(get_dict(seguro, Ibu, false)),
+    get_dict(hallazgos, Ibu, Hallazgos),
+    assertion(( member(H, Hallazgos),
+                get_dict(motivo, H, interaccion),
+                get_dict(detalle, H, warfarina) )).
+
+% --- Sin otro medicamento concomitante, el ibuprofeno solo es seguro ---------
+% Control: la deteccion entre lista no debe inventar interacciones espurias.
+test(medicamento_solo_sin_interaccion_es_seguro) :-
+    verificar_medicamentos_json('{"medicamentos":["ibuprofeno_400"]}', Json),
+    atom_json_dict(Json, R, []),
+    get_dict(medicamentos, R, [Ibu]),
+    assertion(get_dict(seguro, Ibu, true)).
+
 % --- Aislamiento: una consulta no contamina a la siguiente (snapshot) --------
 test(consultas_consecutivas_estan_aisladas) :-
     consulta_fiebre(C1),
