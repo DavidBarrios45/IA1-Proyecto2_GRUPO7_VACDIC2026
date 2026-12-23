@@ -185,7 +185,7 @@ def registrar_capacidades(mcp: CitasMCP, agenda: Agenda):
 
     @mcp.tool(structured_output=True, annotations=lectura)
     async def mis_citas() -> list[Cita]:
-        """Muestra las próximas citas activas del cliente autenticado."""
+        """Si el cliente quiere cancelar su próxima cita, llama primero a esta herramienta sin argumentos. Devuelve sus citas activas futuras en orden cronológico. Usa el cita_id de la primera para cancelar_cita. Si la lista está vacía, informa que no hay próximas citas y detente."""
         return await run_sync(agenda.mis_citas, mcp.identidad)
 
     @mcp.tool(
@@ -194,7 +194,7 @@ def registrar_capacidades(mcp: CitasMCP, agenda: Agenda):
         meta={"requiere_confirmacion": True},
     )
     async def cancelar_cita(cita_id: CitaId) -> Cancelacion:
-        """Cancela una cita visible para el usuario dentro del plazo del servicio. Pide confirmación antes de llamarla."""
+        """Cancela una cita dentro del plazo del servicio. Si el cliente no indica el cita_id, consulta primero mis_citas. Si hay varias y no está claro cuál cancelar, pide que elija. Nunca inventes el ID. Robotín pide confirmación en pantalla antes de ejecutar la cancelación."""
         return await run_sync(agenda.cancelar, mcp.identidad, cita_id)
 
     @mcp.tool(structured_output=True, annotations=lectura)

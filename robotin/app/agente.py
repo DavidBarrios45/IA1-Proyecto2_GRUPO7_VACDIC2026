@@ -105,16 +105,28 @@ def instrucciones(usuario: Usuario, tarjetas: list[Tarjeta]) -> str:
             "con un solo medicamento por llamada y la sucursal pedida; "
             "3) si no hay, sugerir_alternativa. "
             "Si no devuelve tratamiento o pide referir al paciente, dilo y no propongas "
-            "ningún medicamento por tu cuenta."
+            "ningún medicamento por tu cuenta. "
+            "No anuncies una consulta: llama la herramienta antes de responder. Ofrece las "
+            "alternativas que devuelva sugerir_alternativa y ningún producto que ninguna "
+            "herramienta haya devuelto."
+        )
+    if {"mis_citas", "cancelar_cita"} <= nombres:
+        texto.append(
+            "Si piden cancelar una cita y no dan su identificador, llama primero mis_citas, "
+            "sin preguntar antes. Después, en el mismo turno, llama cancelar_cita con la que "
+            "describan (la próxima es la activa con fecha más cercana). No preguntes si "
+            "está seguro: el botón de confirmación ya lo hace. Si no tiene citas activas, "
+            "dilo y no llames cancelar_cita."
         )
     if usuario.sucursal_id:
         texto.append(f"Trabaja en la sucursal con identificador {usuario.sucursal_id}.")
     caidas = [t.nombre for t in tarjetas if not t.en_linea]
     if caidas:
         texto.append(
-            f"Servicios no disponibles ahora: {', '.join(caidas)}. Si la pregunta los "
-            "necesita, responde solo que ese servicio no está disponible y que lo intente más "
-            "tarde. No recomiendes contactar a la farmacia ni usar otro canal."
+            f"Servicios no disponibles ahora: {', '.join(caidas)}. Los demás funcionan: "
+            "usa tus herramientas como siempre. Solo si ninguna de ellas sirve para la "
+            "pregunta, di que esa consulta no está disponible y que lo intente más tarde. "
+            "No recomiendes contactar a la farmacia ni usar otro canal."
         )
     return "\n".join(texto)
 
@@ -249,7 +261,8 @@ def _con_datos(mensaje: ToolMessage) -> ToolMessage:
         if isinstance(mensaje.content, str)
         else [b.get("text", "") for b in mensaje.content if isinstance(b, dict)]
     )
-    if not datos or all(map(_es_json, bloques)):
+    # Una lista vacía llega sin bloques de texto: sin esto el modelo no vería nada.
+    if not datos or (bloques and all(map(_es_json, bloques))):
         return mensaje
     detalle = json.dumps(datos, ensure_ascii=False)
     return mensaje.model_copy(update={"content": f"{mensaje.text}\n{detalle}"})

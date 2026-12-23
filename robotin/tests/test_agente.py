@@ -441,3 +441,10 @@ def test_las_sucursales_salen_del_catalogo_de_citas():
     tarjeta = mcp_cliente.Tarjeta("citas", "Citas")
     tarjeta.tools, tarjeta.originales = [Tool()], {"listar_servicios": "listar_servicios"}
     assert asyncio.run(agente._sucursales([tarjeta])) == {2: "Zona 10"}
+
+
+def test_una_lista_vacia_llega_al_modelo():
+    mensaje = ToolMessage(
+        content=[], tool_call_id="x", artifact={"structured_content": {"result": []}}
+    )
+    assert '{"result": []}' in agente._con_datos(mensaje).text
