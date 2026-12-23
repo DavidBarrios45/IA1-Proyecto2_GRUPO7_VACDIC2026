@@ -123,6 +123,14 @@ async def test_catalogo_y_filtros_por_rol(entorno):
                 "mis_citas",
                 "cancelar_cita",
             }
+            # e28: el cliente puede pedir cancelar sin conocer el identificador.
+            consulta = tools["mis_citas"]
+            cancelar = tools["cancelar_cita"]
+            assert "cancelar" in consulta.description.lower()
+            assert "primero mis_citas" in cancelar.description.lower()
+            assert "cita_id" in consulta.description
+            assert consulta.annotations.readOnlyHint
+            assert cancelar.meta["requiere_confirmacion"]
             assert tools["agendar_cita"].annotations.readOnlyHint is False
             assert tools["agendar_cita"].meta["requiere_confirmacion"]
             assert len((await cliente.list_resources()).resources) == 2

@@ -1835,7 +1835,7 @@
           "cliente"
         ],
         "name": "mis_citas",
-        "description": "Muestra las próximas citas activas del cliente autenticado.",
+        "description": "Si el cliente quiere cancelar su próxima cita, llama primero a esta herramienta sin argumentos. Devuelve sus citas activas futuras en orden cronológico. Usa el cita_id de la primera para cancelar_cita. Si la lista está vacía, informa que no hay próximas citas y detente.",
         "inputSchema": {
           "properties": {},
           "title": "mis_citasArguments",
@@ -1927,7 +1927,7 @@
           "farmaceutico"
         ],
         "name": "cancelar_cita",
-        "description": "Cancela una cita visible para el usuario dentro del plazo del servicio. Pide confirmación antes de llamarla.",
+        "description": "Cancela una cita dentro del plazo del servicio. Si el cliente no indica el cita_id, consulta primero mis_citas. Si hay varias y no está claro cuál cancelar, pide que elija. Nunca inventes el ID. Robotín pide confirmación en pantalla antes de ejecutar la cancelación.",
         "inputSchema": {
           "properties": {
             "cita_id": {
