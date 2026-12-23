@@ -144,11 +144,21 @@ En la base de Citas quedó como cancelada con asistencia marcada. Falta que Enne
 | --- | --- |
 | Inicio de sesión de cliente, farmacéutico y gerente | Sin errores |
 | Contraseña incorrecta | Rechazada |
-| Servidor apagado | Se marca caído y los demás siguen funcionando |
+| Servidor apagado | Se marca caído y los demás siguen funcionando; ver 5.1 |
 | Confirmación antes de agendar y cancelar | Pide confirmación; al rechazar no ejecuta |
 | Despliegue con Docker Compose | Construye y alcanza los cinco servidores y la base |
 | Pruebas automatizadas | 73 pasan, 7 se omiten (requieren base de prueba) |
 | Integración continua de `develop` | En verde |
+
+### 5.1 Servidor caído (23 de diciembre)
+
+Se repitió con los cinco servidores encendidos y la caída de Soporte simulada apuntando su URL a un puerto sin servicio, con el rol gerente.
+
+Las cinco tarjetas aparecen en línea cuando todo está encendido; con la caída, Soporte se muestra fuera de línea y las otras cuatro siguen en línea. Antes de corregir, el modelo a veces respondía «no disponible» a preguntas de Citas sin usar sus tools. Después de corregir el aviso que recibe el modelo, «¿Qué servicios de citas ofrecen?» usó `listar_servicios` en las 7 repeticiones.
+
+Sigue variando: en 1 de 3 intentos, la pregunta por horarios de vacunación respondió «no disponible» sin consultar Citas. Al preguntar por la política de devoluciones, avisa que no la tiene, pero a veces sugiere consultar a la farmacia aunque se le indica que no.
+
+También con las cinco tarjetas en línea, un cliente pidió un diagnóstico y Robotín se negó sin usar tools en 3 de 3 intentos.
 
 ## 6. Evaluación del agente
 
@@ -185,12 +195,13 @@ El encadenamiento funciona en parte. No debe presentarse como resuelto.
 | Una acción cancelada no se volvía a ofrecer | Se puede pedir de nuevo |
 | Agendar fallaba porque el modelo escribía el nombre del servicio en lugar del identificador | Robotín lo busca en el catálogo de Citas |
 | Respuestas vacías del modelo | Se muestra el resultado o un aviso |
-| Soporte aparecía caído cuando tardaba más de 8 segundos | Espera de 30 segundos (pendiente de integrar) |
-| El modelo no recibía los datos de Soporte, solo un resumen | Robotín le pasa también el contenido estructurado (pendiente de integrar) |
-| El modelo confirmó un precio falso («Q2» en vez de Q15.00) | Se descarta todo importe que ninguna tool haya devuelto (pendiente de integrar) |
-| `qwen2.5:7b` enviaba las listas como objetos | Se ajustan al esquema de la tool (pendiente de integrar) |
+| Soporte aparecía caído cuando tardaba más de 8 segundos | Espera de 30 segundos |
+| El modelo no recibía los datos de Soporte, solo un resumen | Robotín le pasa también el contenido estructurado |
+| El modelo confirmó un precio falso («Q2» en vez de Q15.00) | Se descarta todo importe que ninguna tool haya devuelto |
+| `qwen2.5:7b` enviaba las listas como objetos | Se ajustan al esquema de la tool |
 | `revisar_existencias` devolvía 0 con los identificadores de Medicina | Corregido por Nicole (PR #155) |
 | Medicina sin el puente con Prolog y Soporte sin catálogo en la computadora de Nicole | Corregido por Nicole |
+| Con una tarjeta caída, el modelo a veces dejaba de usar las que funcionaban | El aviso le indica que las demás herramientas se usan como siempre |
 
 ### 7.2 Abiertos
 
@@ -218,8 +229,6 @@ El encadenamiento funciona en parte. No debe presentarse como resuelto.
 
 | Entregable | Responsable |
 | --- | --- |
-| Reporte de evaluación del agente: falta integrarlo | David |
-| Diagrama de secuencia de una pregunta que encadena herramientas | David |
 | Capturas de MCP Inspector de Marketing y Base de datos | Álvaro |
 | Capturas de MCP Inspector de Medicina y Soporte | Nicole |
 | Manual de usuario y video | Nicole |
