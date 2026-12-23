@@ -45,6 +45,7 @@ class AgendaSimulada:
 
     def agendar(self, identidad, servicio, sucursal, inicio, cliente_id):
         self.altas += 1
+        self.servicio = servicio
         return {"cita_id": 7, "inicio": inicio.isoformat(), "fin": inicio.isoformat()}
 
 
@@ -256,6 +257,37 @@ def test_fallo_del_modelo_no_rompe_la_conversacion(citas, bitacora_temporal):
     _, turno = conversar(citas, [], modelo=ModeloRoto(responses=[]))
     assert turno.respuesta == agente.FALLO and turno.historial == []
     assert eventos(bitacora_temporal)[-1]["error"] == "ConnectionError"
+
+
+def test_tras_cancelar_nunca_queda_una_respuesta_vacia(citas):
+    _, turno = conversar(
+        citas, [llamada("agendar_cita", ALTA), AIMessage("")], decision=False
+    )
+    assert turno.respuesta == agente.CANCELADA
+
+
+@pytest.mark.parametrize("escrito", ["Pruéba", "  servicio de PRUEBA "])
+def test_el_servicio_escrito_como_nombre_llega_como_identificador(citas, escrito):
+    _, turno = conversar(
+        citas,
+        [llamada("agendar_cita", {**ALTA, "servicio": escrito}), AIMessage("Lista.")],
+        decision=True,
+    )
+    assert citas[0].servicio == "prueba"
+    assert turno.trazas[-1].argumentos["servicio"] == "prueba"
+
+
+def test_sin_texto_tras_una_escritura_se_informa_el_resultado(citas):
+    _, turno = conversar(
+        citas, [llamada("agendar_cita", ALTA), AIMessage("")], decision=True
+    )
+    assert "agendar_cita" in turno.respuesta and "cita_id" in turno.respuesta
+    assert turno.historial[-1].text == turno.respuesta
+
+
+def test_un_ciclo_de_tools_termina_con_un_aviso_en_espanol(citas):
+    _, turno = conversar(citas, [llamada("listar_servicios", {})])
+    assert turno.respuesta == agente.SIN_RESULTADO and turno.historial == []
 
 
 def test_usa_el_respaldo_si_falla_el_principal(citas):
