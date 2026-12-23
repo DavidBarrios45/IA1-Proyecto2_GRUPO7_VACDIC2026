@@ -42,6 +42,11 @@ PARAMETROS = (
     "SOPORTE_MIN",
     "CONFIANZA_MIN",
 )
+PARAMETROS_ETAPA = {
+    "m10": ("FECHA_CORTE", "MODELO_REGRESION"),
+    "m11": ("FECHA_CORTE", "MODELO_ABANDONO", "UMBRAL_ABANDONO"),
+    "m12": ("FECHA_CORTE", "SOPORTE_MIN", "CONFIANZA_MIN"),
+}
 
 
 def configuracion():
@@ -168,7 +173,7 @@ def ejecutar(args):
             papermill.execute_notebook(
                 str(ruta),
                 str(salida / f"{etapa}.ipynb"),
-                parameters=valores,
+                parameters={nombre: valores[nombre] for nombre in PARAMETROS_ETAPA[etapa]},
                 cwd=str(RAIZ),
                 kernel_name=args.kernel,
                 progress_bar=False,

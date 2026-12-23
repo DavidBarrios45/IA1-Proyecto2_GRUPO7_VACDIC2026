@@ -4,6 +4,9 @@
 |---|---|---|
 | `limpieza/` | 9 · Limpieza de datos (módulo Python reutilizable + `pytest`) | Enner |
 | `notebooks/` | 10 Quiebres y pronóstico (David) · 11 Abandono (Álvaro) · 12 Reglas de asociación (Nicole) | cada uno |
+| `quiebres/` | 10 · Lógica y pruebas de quiebres y pronóstico (`pytest`) | David |
+| `abandono/` | 11 · Clasificador de abandono sin fuga, umbral por costo y exportación ONNX (`pytest`) | Álvaro |
+| `reglas/` | 12 · Reglas de asociación y evaluación temporal (`pytest`) | Nicole |
 | `pipeline/` | Orquestador parametrizado (`papermill`): M9 → M10 → M11 → M12 | Enner |
 | `reportes/` | Notebooks ejecutados / HTML generados | pipeline |
 
@@ -13,7 +16,8 @@ Los artefactos se escriben en `models/`.
 ## Contrato para los notebooks
 
 Cada notebook declara una celda con etiqueta `parameters` y acepta los nombres
-exactos siguientes. El orquestador inyecta los valores al ejecutar con Papermill.
+exactos siguientes que corresponden a su etapa. El orquestador inyecta los
+valores pertinentes al ejecutar con Papermill.
 Los nombres de modelo son los identificadores publicados por su módulo.
 
 | Parámetro | Tipo | Uso |
@@ -47,3 +51,6 @@ y `12_reglas.ipynb`. La CLI permite elegir otras rutas.
 el directorio temporal de los artefactos. Al terminar todas las etapas se
 publican los archivos definidos en el [contrato de modelos](../models/README.md).
 `tiempos.json` registra la duración y el resultado de cada etapa.
+
+`analitica/pipeline/requirements.txt` incluye las dependencias de M9, M10,
+M11 y M12 para ejecutar el orquestador completo en un entorno único.
