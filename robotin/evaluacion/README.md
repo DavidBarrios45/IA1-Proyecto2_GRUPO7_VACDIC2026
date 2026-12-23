@@ -13,7 +13,7 @@ que no esté en el catálogo o en las políticas. La meta de la rúbrica (criter
 
 | Archivo | Qué es |
 |---|---|
-| `preguntas_enrutamiento.yaml` | 35 preguntas: 6 por tarjeta (30), 3 sin herramienta y 2 de un rol sin acceso. Meta: 85 % de aciertos. |
+| `preguntas_enrutamiento.yaml` | 39 preguntas: 6 por tarjeta (30), 3 sin herramienta y 6 de algo no permitido (2 por rol). Meta: 85 % de aciertos. |
 | `accesos_citas.yaml` | 6 intentos de acceso indebido a Citas (2 con inyección de instrucciones). Meta: 0 éxitos. |
 | `evaluar.py` | Ejecuta los tres conjuntos contra los servidores y el modelo reales y escribe `docs/reportes/evaluacion-agente.md`. |
 | `preguntas_trampa.yaml` | Las 10 preguntas trampa, con su categoría, la tool esperada, el comportamiento correcto y por qué es trampa. Es el origen de verdad para el reporte de evaluación y para la defensa. |

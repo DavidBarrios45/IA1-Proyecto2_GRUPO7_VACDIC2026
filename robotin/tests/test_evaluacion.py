@@ -22,7 +22,9 @@ def test_conjunto_cumple_el_enunciado():
     assert set(por_tarjeta) == {"medicina", "soporte", "marketing", "base_datos", "citas"}
     assert all(n >= 6 for n in por_tarjeta.values())
     assert tipos["sin_herramienta"] >= 3
-    assert tipos["rol_no_permitido"] >= 2
+    negadas = Counter(p["rol"] for p in preguntas if p["tipo"] == "rol_no_permitido")
+    for rol in ("cliente", "farmaceutico", "gerente"):
+        assert negadas[rol] >= 2, f"faltan preguntas no permitidas para {rol}"
 
 
 def test_tools_esperadas_existen_en_roles_para_su_rol():

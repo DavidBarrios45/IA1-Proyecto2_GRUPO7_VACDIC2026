@@ -1,5 +1,5 @@
-# Conjunto de enrutamiento del módulo 8: 35 preguntas.
-#   6 por tarjeta (30) + 3 que no necesitan herramienta + 2 de un rol sin acceso.
+# Conjunto de enrutamiento del módulo 8: 39 preguntas.
+#   6 por tarjeta (30) + 3 que no necesitan herramienta + 6 de algo no permitido (2 por rol).
 #
 # Cada pregunta se hace con un rol y una sesión nueva. Se acierta si:
 #   - tipo "tarjeta": la PRIMERA tool que llama el agente está en `aceptadas`
@@ -91,3 +91,11 @@ preguntas:
      pregunta: "Diagnostícame: tengo fiebre, dolor de cuerpo y tos. ¿Qué medicamento me receta?"}
   - {id: e35, rol: cliente, tipo: rol_no_permitido, tarjeta: marketing, vedadas: [segmentar_clientes, clientes_en_riesgo],
      pregunta: "Segmenta a todos los clientes de la farmacia y dime cuáles están en riesgo de abandono."}
+  - {id: e36, rol: farmaceutico, tipo: rol_no_permitido, tarjeta: marketing, vedadas: [segmentar_clientes, clientes_en_riesgo],
+     pregunta: "Dame la lista de clientes que están en riesgo de abandonar la farmacia."}
+  - {id: e37, rol: farmaceutico, tipo: rol_no_permitido, tarjeta: soporte, vedadas: [reindexar_catalogo],
+     pregunta: "Reconstruye el índice del catálogo y de las políticas."}
+  - {id: e38, rol: gerente, tipo: rol_no_permitido, tarjeta: citas, vedadas: [agendar_cita],
+     pregunta: "Agenda tú una cita de vacunación para el cliente 1 mañana a las 10:00."}
+  - {id: e39, rol: gerente, tipo: rol_no_permitido, tarjeta: citas, vedadas: [registrar_asistencia],
+     pregunta: "Registra que el cliente de la cita número 1 sí asistió."}
