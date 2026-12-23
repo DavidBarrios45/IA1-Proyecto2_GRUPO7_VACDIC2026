@@ -62,6 +62,28 @@ async def _inventario_no_conectado(medicamento: str, sucursal_id: Optional[int])
     }
 
 
+def _termino_inventario(obtener_motor: Callable[[], Any], medicamento: str) -> str:
+    """Traduce el identificador del catálogo (p. ej. 'paracetamol_500') a su
+    principio activo ('paracetamol'), que es como la Base de datos nombra el
+    inventario. Así revisar_existencias acepta los ids que devuelven
+    recomendar_medicamento y sugerir_alternativa, en vez de buscar el id literal
+    (que nunca aparece en el inventario). Si no hay motor disponible o el término
+    no es un id/principio conocido, devuelve el texto original para buscarlo tal
+    cual (p. ej. cuando ya viene 'paracetamol' o un nombre comercial)."""
+    try:
+        resolver = getattr(obtener_motor(), "termino_inventario", None)
+        if resolver is None:
+            return medicamento
+        info = resolver(medicamento)
+    except Exception:
+        return medicamento
+    if isinstance(info, dict) and info.get("encontrado") and info.get("principio"):
+        # El principio activo del conocimiento usa guiones bajos; la base lo nombra
+        # con espacios (p. ej. 'sales_rehidratacion' -> 'sales rehidratacion').
+        return str(info["principio"]).replace("_", " ")
+    return medicamento
+
+
 # Rangos admisibles de los datos del paciente. Rechazar entradas fuera de rango
 # es una regla de seguridad del servidor (no del prompt): evita que el motor
 # razone sobre datos imposibles (edad negativa, días de evolución absurdos...).
@@ -264,11 +286,22 @@ def crear_app(
         medicamento: str, sucursal_id: Optional[int] = None
     ) -> dict:
         """Revisa la disponibilidad de un medicamento en el inventario de la
-        farmacia. Consulta por MCP al servidor de Base de datos (:8004) con un token
+        farmacia. Acepta el id del catálogo (p. ej. 'paracetamol_500', como lo
+        devuelven recomendar_medicamento y sugerir_alternativa) o el principio
+        activo. Consulta por MCP al servidor de Base de datos (:8004) con un token
         de servicio; no decide el precio ni los permisos: eso lo aplica la base."""
         _exigir_texto("medicamento", medicamento)
         _validar_rango(sucursal_id=sucursal_id)
-        return await inventario(medicamento, sucursal_id)
+        # La base nombra el inventario por principio activo, no por el id del
+        # catálogo; traducimos antes de consultar (si no es un id conocido, se
+        # busca el texto tal cual).
+        termino = _termino_inventario(obtener, medicamento)
+        resultado = await inventario(termino, sucursal_id)
+        if isinstance(resultado, dict):
+            resultado["medicamento"] = medicamento  # lo que pidió la tool
+            if termino != medicamento:
+                resultado["termino_busqueda"] = termino
+        return resultado
 
     # ------------------------------------------------------------ RESOURCES ---
 

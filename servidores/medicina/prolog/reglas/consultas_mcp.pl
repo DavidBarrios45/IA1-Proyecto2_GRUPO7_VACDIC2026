@@ -14,6 +14,7 @@
 %    - medicamentos_por_principio_json(+Principio,-Json) resource medicamentos/{..}
 %    - verificar_medicamentos_json(+JsonEntrada,-JsonSalida)  tool verificar_interacciones
 %    - sugerir_alternativa_json(+JsonEntrada,-JsonSalida)     tool sugerir_alternativa
+%    - termino_inventario_json(+Entrada,-Json)               tool revisar_existencias
 %
 %  Reutilizan ayudantes de farmacia.pl (valor_dict, a_atomo, a_texto, a_embarazo,
 %  lista_atomos, asertar_*, dosis_de, nombre_*, diagnostico_resultado) y reglas de
@@ -32,6 +33,24 @@ resolver_medicamento(Entrada, MedId) :-
     ; medicamento(MedId, _, Atomo, _)       % vino el principio activo
     ),
     !.
+
+% -----------------------------------------------------------------------------
+%  Término de inventario para la tool revisar_existencias.
+%  La Base de datos (:8004) nombra el inventario por el PRINCIPIO ACTIVO, no por
+%  el id del catálogo. Esta consulta traduce lo que la tool recibe —el id
+%  (p. ej. paracetamol_500) o el principio activo— al principio activo, de modo
+%  que revisar_existencias acepte los ids que devuelven recomendar_medicamento y
+%  sugerir_alternativa. Si no es un id/principio conocido, encontrado=false y la
+%  tool busca el texto original tal cual.
+% -----------------------------------------------------------------------------
+termino_inventario_json(Entrada, Json) :-
+    ( resolver_medicamento(Entrada, MedId),
+      medicamento(MedId, Nombre, Principio, _)
+    ->  dict_create(R, t, [encontrado-true, medicamento-MedId,
+                           nombre-Nombre, principio-Principio])
+    ;   dict_create(R, t, [encontrado-false, consulta-Entrada])
+    ),
+    atom_json_dict(Json, R, []).
 
 % =============================================================================
 %  RESOURCES (hechos del conocimiento, sin paciente)

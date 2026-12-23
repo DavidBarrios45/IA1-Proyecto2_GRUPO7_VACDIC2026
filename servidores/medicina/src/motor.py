@@ -105,6 +105,20 @@ class MotorMedicina:
         )
         return json.loads(solucion["Salida"])
 
+    def termino_inventario(self, medicamento: str) -> dict:
+        """Resuelve un id del catalogo (p.ej. 'paracetamol_500') o un principio
+        activo a su principio activo, que es como la Base de datos nombra el
+        inventario. Devuelve un dict con 'encontrado' y, si lo es, 'medicamento'
+        (id), 'nombre' y 'principio'. Asi revisar_existencias acepta los ids que
+        devuelven recomendar_medicamento y sugerir_alternativa."""
+        solucion = self._janus.query_once(
+            "termino_inventario_json(Entrada, Salida)",
+            {"Entrada": medicamento},
+        )
+        if not solucion or "Salida" not in solucion:
+            return {"encontrado": False}
+        return json.loads(solucion["Salida"])
+
 
 # Instancia unica reutilizable (se crea la primera vez que se pide).
 _motor: "MotorMedicina | None" = None
