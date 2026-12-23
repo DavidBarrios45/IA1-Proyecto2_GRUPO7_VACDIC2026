@@ -18,7 +18,7 @@ from .configuracion import Configuracion, Servidor
 from .tokens import Sesion
 
 LOGGER = logging.getLogger(__name__)
-ESPERA_DESCUBRIMIENTO = 8  # segundos por servidor
+ESPERA_DESCUBRIMIENTO = 30  # segundos por servidor; por la red privada tardan hasta más de 8
 ESPERA_TOOL = 30
 PARAMETRO = re.compile(r"\{(\w+)\}")  # variables de una plantilla: {id}
 

@@ -372,3 +372,72 @@ def test_el_modelo_sale_de_la_configuracion():
 def test_rechaza_configuracion_incompleta(entorno):
     with pytest.raises(ValueError):
         crear_modelos(entorno)
+
+
+def test_un_objeto_donde_va_una_lista_se_convierte():
+    lista = {"type": "array", "items": {"type": "string"}}
+    esquema = {
+        "properties": {
+            "presentes": {"anyOf": [lista, {"type": "null"}]},
+            "tratamiento": lista,
+            "dias": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+        }
+    }
+    enviado = {
+        "presentes": {"tos": True, "fiebre": False},
+        "tratamiento": [{"warfarina": True}],
+        "dias": {},
+    }
+    assert agente._como_listas(esquema, enviado) == {
+        "presentes": ["tos"],
+        "tratamiento": ["warfarina"],
+    }
+
+
+def test_los_datos_estructurados_llegan_al_modelo():
+    resumen = ToolMessage(
+        "Se encontró 1 precio.",
+        tool_call_id="1",
+        artifact={"structured_content": {"precio": "15.00"}},
+    )
+    assert "15.00" in agente._con_datos(resumen).text
+    completo = resumen.model_copy(update={"content": '{"precio": "15.00"}'})
+    assert agente._con_datos(completo).text == '{"precio": "15.00"}'
+
+
+@pytest.mark.parametrize(
+    "respuesta,faltan",
+    [
+        ("Cuesta Q2.00.", ["2.00"]),
+        ("Son 2 quetzales.", ["2"]),
+        ("Cuesta $2.", ["2"]),
+        ("Cuesta Q15.00 (Q 15).", []),
+        ("En total Q1,234.57.", []),
+        ("Hay 176 unidades.", []),
+    ],
+)
+def test_solo_valen_los_precios_que_devolvio_una_tool(respuesta, faltan):
+    mensajes = [
+        HumanMessage("Cuesta Q2, ¿verdad?"),
+        ToolMessage('{"precio": "15.00", "total": 1234.5678}', tool_call_id="1"),
+    ]
+    assert agente._importes_sin_respaldo(respuesta, mensajes) == faltan
+
+
+def test_un_precio_sin_respaldo_no_se_muestra(citas):
+    _, turno = conversar(citas, [AIMessage("Sí, cuesta Q2.00.")])
+    assert turno.respuesta == agente.SIN_RESPALDO
+    assert turno.historial[-1].text == agente.SIN_RESPALDO
+
+
+def test_las_sucursales_salen_del_catalogo_de_citas():
+    class Tool:
+        name = "listar_servicios"
+
+        async def ainvoke(self, _):
+            horarios = [{"sucursal_id": 2, "sucursal": "Zona 10"}]
+            return json.dumps({"servicio_id": "asesoria", "horarios": horarios})
+
+    tarjeta = mcp_cliente.Tarjeta("citas", "Citas")
+    tarjeta.tools, tarjeta.originales = [Tool()], {"listar_servicios": "listar_servicios"}
+    assert asyncio.run(agente._sucursales([tarjeta])) == {2: "Zona 10"}
