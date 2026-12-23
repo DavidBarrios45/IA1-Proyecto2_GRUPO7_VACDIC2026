@@ -44,7 +44,7 @@ PARAMETROS = (
 )
 PARAMETROS_ETAPA = {
     "m10": ("FECHA_CORTE", "MODELO_REGRESION"),
-    "m11": ("FECHA_CORTE", "MODELO_ABANDONO", "UMBRAL_ABANDONO"),
+    "m11": ("FECHA_CORTE", "MODELO_ABANDONO", "UMBRAL_ABANDONO", "HORIZONTE_DIAS"),
     "m12": ("FECHA_CORTE", "SOPORTE_MIN", "CONFIANZA_MIN"),
 }
 
@@ -77,6 +77,17 @@ def configuracion():
         if not 0 <= numero <= 1 or (nombre == "SOPORTE_MIN" and numero == 0):
             raise ValueError(f"{nombre} está fuera del rango permitido.")
         valores[nombre] = numero
+    if valores["UMBRAL_ABANDONO"] == 1:
+        raise ValueError("UMBRAL_ABANDONO debe ser menor que 1 (0 activa el cálculo por costo).")
+    horizonte = os.environ.get("HORIZONTE_DIAS", "").strip()
+    if horizonte:
+        try:
+            dias = int(horizonte)
+            if dias <= 0:
+                raise ValueError
+        except ValueError:
+            raise ValueError("HORIZONTE_DIAS debe ser un entero positivo.") from None
+        valores["HORIZONTE_DIAS"] = dias
     return driver.set(drivername="postgresql+psycopg"), valores
 
 
@@ -173,7 +184,11 @@ def ejecutar(args):
             papermill.execute_notebook(
                 str(ruta),
                 str(salida / f"{etapa}.ipynb"),
-                parameters={nombre: valores[nombre] for nombre in PARAMETROS_ETAPA[etapa]},
+                parameters={
+                    nombre: valores[nombre]
+                    for nombre in PARAMETROS_ETAPA[etapa]
+                    if nombre in valores
+                },
                 cwd=str(RAIZ),
                 kernel_name=args.kernel,
                 progress_bar=False,
