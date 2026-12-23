@@ -99,6 +99,47 @@ sequenceDiagram
     R-->>U: Respuesta en español
 ```
 
+### Descubrimiento y caída de una tarjeta
+
+En la [red privada](../../despliegue/red/README.md), un gerente puede
+descubrir las cinco tarjetas. El [cliente](../../robotin/app/mcp_cliente.py)
+crea una sesión por servidor y limita el tiempo de cada descubrimiento.
+Este ejemplo muestra qué ocurre si Soporte falla al iniciar la sesión.
+
+```mermaid
+sequenceDiagram
+    participant R as Robotín
+    participant M as Medicina
+    participant S as Soporte
+    participant K as Marketing
+    participant B as Base de datos
+    participant C as Citas
+    par Medicina
+        R->>M: initialize y listas con JWT
+        M-->>R: Capacidades
+    and Soporte
+        R->>S: initialize con JWT
+        Note over R,S: Expira el tiempo de espera
+    and Marketing
+        R->>K: initialize y listas con JWT
+        K-->>R: Capacidades
+    and Base de datos
+        R->>B: initialize y listas con JWT
+        B-->>R: Capacidades
+    and Citas
+        R->>C: initialize y listas con JWT
+        C-->>R: Capacidades
+    end
+    R->>R: Vacía las listas de Soporte y marca la tarjeta sin conexión
+    R->>R: Filtra las cuatro tarjetas disponibles por rol
+```
+
+El filtro compara nombres de herramientas y prompts, URI de recursos y
+plantillas. Si dos tarjetas ofrecen una herramienta con el mismo nombre,
+el cliente antepone la clave del servidor y conserva el nombre original para
+comprobar si requiere confirmación. La falta de Soporte impide consultar sus
+políticas, pero el gerente aún puede consultar la agenda de Citas.
+
 ## Secuencia de una reserva
 
 ```mermaid
@@ -208,17 +249,41 @@ Marketing consume los [artefactos de abandono y reglas](../../models/README.md).
   semanal compara cuatro regresiones y dos líneas base con validación temporal;
   el modelo final es configurable. Las compras propuestas consideran demanda,
   stock de seguridad y existencias. Véase el [método](../../analitica/quiebres/README.md).
+- **M11:** la etiqueta indica que el cliente no volvió a comprar durante
+  el horizonte posterior al corte. Las variables usan solo la historia
+  disponible en ese corte. La última ventana de etiquetas de entrenamiento
+  debe terminar a más tardar en el corte de evaluación. Se comparan regresión
+  logística, árbol, bosque y gradient boosting frente a una regla de recencia.
+  ROC-AUC mide la separación entre clases. El umbral determina cuántos
+  clientes se contactarán y se puede elegir por costo de falsos positivos
+  y negativos. El [clasificador](../../analitica/abandono/README.md) exporta
+  ONNX con probabilidades en una matriz y las métricas registran el orden
+  de variables y el umbral que usa Marketing.
 - **M12:** se construyen canastas por venta, se minan reglas con Apriori o
   FP-Growth y se descartan reglas con `lift <= 1`. Se evalúa temporalmente el
   recomendador top-5 frente a los ítems más vendidos. Los umbrales de soporte
   y confianza son parámetros. Véase el [método](../../analitica/reglas/README.md).
 
+### Del entrenamiento a Marketing
+
+El [orquestador](../../analitica/pipeline/ejecutar.py) entrega los CSV limpios
+a M11 y M12 mediante `M9_DATOS_DIR`. M10 consulta también la base para
+reconstruir la evidencia de los quiebres. La conexión viaja en el entorno
+del kernel, fuera de los parámetros guardados por Papermill.
+
+Tras verificar que existen los cuatro archivos y tienen contenido, el
+orquestador bloquea el destino para otros publicadores, prepara copias y
+reemplaza cada archivo por separado. Para evitar mezclar versiones, se
+reinicia Marketing después de completar la publicación. El
+[ensayo de consumo](../reportes/ensayo-marketing-modelos.md) contrasta
+predicciones y recomendaciones antes y después del reinicio.
+
 ## Insumos por integrar
 
 - Nicole aporta el reporte final de reglas de asociación (#59); los esquemas
   de Medicina y Soporte y las decisiones de RAG están integrados.
-- Álvaro aporta la implementación y reporte del clasificador de abandono
-  (#42, #61); los esquemas de Base de datos y Marketing, las decisiones de
+- Álvaro aporta el reporte del clasificador de abandono (#61). Ya se
+  integraron la implementación y la exportación de M11 (#42 y #51). Los esquemas de Base de datos y Marketing, las decisiones de
   K-means y los permisos y vistas de Farmacia están integrados.
 - David aporta la secuencia final de Robotín con los cinco servidores y los
   reportes de pronóstico y evaluación (#65 y #66). Los contratos
