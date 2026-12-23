@@ -105,7 +105,10 @@ def instrucciones(usuario: Usuario, tarjetas: list[Tarjeta]) -> str:
             "con un solo medicamento por llamada y la sucursal pedida; "
             "3) si no hay, sugerir_alternativa. "
             "Si no devuelve tratamiento o pide referir al paciente, dilo y no propongas "
-            "ningún medicamento por tu cuenta."
+            "ningún medicamento por tu cuenta. "
+            "No anuncies una consulta: llama la herramienta antes de responder. Ofrece las "
+            "alternativas que devuelva sugerir_alternativa y ningún producto que ninguna "
+            "herramienta haya devuelto."
         )
     if {"mis_citas", "cancelar_cita"} <= nombres:
         texto.append(
