@@ -258,6 +258,13 @@ def test_fallo_del_modelo_no_rompe_la_conversacion(citas, bitacora_temporal):
     assert eventos(bitacora_temporal)[-1]["error"] == "ConnectionError"
 
 
+def test_tras_cancelar_nunca_queda_una_respuesta_vacia(citas):
+    _, turno = conversar(
+        citas, [llamada("agendar_cita", ALTA), AIMessage("")], decision=False
+    )
+    assert turno.respuesta == agente.CANCELADA
+
+
 def test_un_ciclo_de_tools_termina_con_un_aviso_en_espanol(citas):
     _, turno = conversar(citas, [llamada("listar_servicios", {})])
     assert turno.respuesta == agente.SIN_RESULTADO and turno.historial == []
