@@ -1,7 +1,9 @@
 """Agente de Robotín: elige las tools, conversa en varios turnos y se detiene
 a pedir confirmación antes de ejecutar una acción que modifica datos."""
 
+import json
 import logging
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from time import perf_counter
@@ -117,6 +119,42 @@ def _origen(tarjetas: list[Tarjeta], nombre: str) -> tuple[str, str]:
     return "desconocida", nombre
 
 
+def _plano(texto: str) -> str:
+    """Sin tildes, mayúsculas ni espacios sobrantes, para comparar nombres."""
+    partes = unicodedata.normalize("NFKD", texto)
+    sin_tildes = "".join(c for c in partes if not unicodedata.combining(c))
+    return " ".join(sin_tildes.casefold().split())
+
+
+async def _identificador_de_servicio(tarjetas: list[Tarjeta], valor: str) -> str:
+    """El modelo suele escribir el nombre del servicio ("asesoría") donde Citas
+    exige su identificador. Se busca en el catálogo del propio servidor y, si no
+    se puede consultar o no hay coincidencia, el valor queda como estaba."""
+    for tarjeta in tarjetas:
+        for tool in tarjeta.tools:
+            if tarjeta.originales.get(tool.name) != "listar_servicios":
+                continue
+            try:
+                salida = await tool.ainvoke({})
+                bloques = [salida] if isinstance(salida, str) else salida
+                servicios = []
+                for bloque in bloques:
+                    dato = json.loads(
+                        bloque if isinstance(bloque, str) else bloque["text"]
+                    )
+                    servicios += dato if isinstance(dato, list) else [dato]
+                for servicio in servicios:
+                    identificador = servicio["servicio_id"]
+                    nombres = (identificador, servicio.get("nombre", ""))
+                    if _plano(valor) in map(_plano, nombres):
+                        return identificador
+            except Exception as error:
+                LOGGER.warning(
+                    "No se pudo leer los servicios: %s", type(error).__name__
+                )
+    return valor
+
+
 class RegistroTools(AgentMiddleware):
     """Traza cada llamada y evita que una tool caída tumbe la respuesta."""
 
@@ -128,6 +166,15 @@ class RegistroTools(AgentMiddleware):
         llamada = request.tool_call
         tarjeta, nombre = _origen(self._tarjetas, llamada["name"])
         escribe = any(llamada["name"] in t.confirmar for t in self._tarjetas)
+        servicio = llamada["args"].get("servicio")
+        if isinstance(servicio, str):
+            corregido = await _identificador_de_servicio(self._tarjetas, servicio)
+            if corregido != servicio:
+                llamada = {
+                    **llamada,
+                    "args": {**llamada["args"], "servicio": corregido},
+                }
+                request = request.override(tool_call=llamada)
         inicio = perf_counter()
         try:
             resultado = await handler(request)
@@ -242,6 +289,12 @@ async def _avanzar(
         return turno
     turno.historial = estado["messages"]
     turno.respuesta = turno.historial[-1].text
+    if not turno.respuesta.strip():  # algunos modelos no redactan nada
+        cancelada = any(t.estado == "cancelada" for t in turno.trazas)
+        turno.respuesta = _aviso_de_fallo(turno, tarjetas) or (
+            CANCELADA if cancelada else SIN_RESULTADO
+        )
+        turno.historial = [*turno.historial[:-1], AIMessage(turno.respuesta)]
     registrar(usuario, "respuesta", texto=turno.respuesta)
     return turno
 
@@ -284,7 +337,4 @@ async def resolver(
                 ),
             )
     orden = Command(resume={"decisions": [decision] * len(turno.pendientes)})
-    turno = await _avanzar(agente, usuario, tarjetas, turno, orden)
-    if not aprobado and not turno.pendientes and not turno.respuesta.strip():
-        turno.respuesta = CANCELADA  # algunos modelos no redactan nada tras el rechazo
-    return turno
+    return await _avanzar(agente, usuario, tarjetas, turno, orden)
