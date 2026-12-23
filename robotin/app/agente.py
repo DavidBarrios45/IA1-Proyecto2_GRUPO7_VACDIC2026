@@ -112,9 +112,10 @@ def instrucciones(usuario: Usuario, tarjetas: list[Tarjeta]) -> str:
     caidas = [t.nombre for t in tarjetas if not t.en_linea]
     if caidas:
         texto.append(
-            f"Servicios no disponibles ahora: {', '.join(caidas)}. Si la pregunta los "
-            "necesita, responde solo que ese servicio no está disponible y que lo intente más "
-            "tarde. No recomiendes contactar a la farmacia ni usar otro canal."
+            f"Servicios no disponibles ahora: {', '.join(caidas)}. Los demás funcionan: "
+            "usa tus herramientas como siempre. Solo si ninguna de ellas sirve para la "
+            "pregunta, di que esa consulta no está disponible y que lo intente más tarde. "
+            "No recomiendes contactar a la farmacia ni usar otro canal."
         )
     return "\n".join(texto)
 
