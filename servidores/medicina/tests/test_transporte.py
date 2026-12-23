@@ -72,9 +72,35 @@ class MotorFalso:
     def medicamentos_por_principio(self, principio):
         return {"principio_activo": principio, "medicamentos": []}
 
+    def termino_inventario(self, medicamento):
+        # Reproduce el mapeo id/principio -> principio activo del conocimiento real
+        # para los medicamentos que usan estas pruebas (la base nombra el inventario
+        # por principio activo, no por el id del catálogo).
+        mapa = {
+            "paracetamol_500": "paracetamol",
+            "paracetamol": "paracetamol",
+            "ibuprofeno_400": "ibuprofeno",
+            "ibuprofeno": "ibuprofeno",
+        }
+        principio = mapa.get(medicamento)
+        if principio is None:
+            return {"encontrado": False, "consulta": medicamento}
+        return {
+            "encontrado": True,
+            "medicamento": medicamento,
+            "nombre": principio.capitalize(),
+            "principio": principio,
+        }
+
+
+# Registra cada término con que se consultó el inventario, para comprobar que
+# revisar_existencias traduce el id del catálogo al principio activo.
+_inventario_falso_llamadas: list = []
+
 
 async def _inventario_falso(medicamento, sucursal_id=None):
     """Cliente de Base de datos simulado para inyectar en las pruebas."""
+    _inventario_falso_llamadas.append((medicamento, sucursal_id))
     return {
         "medicamento": medicamento,
         "sucursal_id": sucursal_id,
@@ -378,6 +404,12 @@ async def test_tools_por_cliente_mcp_con_motor_inyectado(anyio_backend):
                     exi = datos(await cliente.call_tool("revisar_existencias", {"medicamento": "paracetamol_500", "sucursal_id": 2}))
                     assert exi["disponible"] is True
                     assert exi["existencias_total"] == 40
+                    # Acepta el id del catálogo y consulta la Base de datos por el
+                    # principio activo (así los ids de recomendar_medicamento y
+                    # sugerir_alternativa sí encuentran existencias).
+                    assert exi["medicamento"] == "paracetamol_500"
+                    assert exi["termino_busqueda"] == "paracetamol"
+                    assert _inventario_falso_llamadas[-1] == ("paracetamol", 2)
 
                     # Un resource también responde con el motor inyectado.
                     enf = await cliente.read_resource("medicina://enfermedades")
