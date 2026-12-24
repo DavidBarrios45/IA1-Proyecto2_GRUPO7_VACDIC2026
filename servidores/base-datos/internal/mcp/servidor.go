@@ -99,7 +99,7 @@ func registrarTools(server *mcp.Server, consultor db.Consultor, incluirGerente b
 		&mcp.Tool{
 			Name:        "listar_vistas",
 			Title:       "Listar vistas disponibles",
-			Description: "Lista las vistas y tablas del esquema farmacia que el rol del usuario autenticado tiene permiso de leer en PostgreSQL.",
+			Description: "Enumera los nombres de todas las vistas y tablas del esquema farmacia que el rol del usuario autenticado puede consultar en PostgreSQL (sin argumentos). Úsala cuando pregunten qué vistas o tablas existen o se pueden consultar; no muestra columnas.",
 			Annotations: anotacionSoloLectura,
 		},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ vacioEntrada) (*mcp.CallToolResult, salidaListarVistas, error) {
@@ -124,7 +124,7 @@ func registrarTools(server *mcp.Server, consultor db.Consultor, incluirGerente b
 		&mcp.Tool{
 			Name:        "describir_vista",
 			Title:       "Describir vista o tabla",
-			Description: "Devuelve las columnas, tipos de dato, descripciones y una consulta de ejemplo de una vista o tabla visible para el rol actual.",
+			Description: "Devuelve las columnas, tipos de dato, descripciones y una consulta de ejemplo de UNA sola vista o tabla específica cuyo nombre ya se conoce (por ejemplo v_catalogo_publico). No la uses para listar todas las vistas disponibles; para eso usa listar_vistas.",
 			Annotations: anotacionSoloLectura,
 		},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in entradaDescribirVista) (*mcp.CallToolResult, db.DescripcionVista, error) {
