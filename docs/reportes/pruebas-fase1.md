@@ -15,7 +15,7 @@ Versión probada: `develop` (`db741a3`) más la espera de conexión de 30 segund
 | Tools, recursos y prompts llamados directamente | Correctos (Citas en una corrida anterior del mismo día) |
 | Interfaz de Robotín con los tres roles | Inicia sesión sin errores |
 | Pruebas automatizadas de Robotín | 73 pasan y 7 se omiten |
-| Evaluación del agente con el modelo local | Cumple las tres metas (enrutamiento 92 %) |
+| Evaluación del agente con el modelo local | Cumple las tres metas (enrutamiento 100 % en la última corrida) |
 | Encadenamiento de herramientas en Medicina | **Funciona en parte: 1 de 3 casos sin errores** |
 
 ## 2. Entorno
@@ -166,11 +166,11 @@ Ejecutada con `qwen2.5:7b` en Ollama contra los cinco servidores de las computad
 
 | Conjunto | Antes de corregir | Final | Meta | ¿Cumple? |
 | --- | --- | --- | --- | :---: |
-| Enrutamiento (39 preguntas) | 35 (90 %) | 36 (92 %) | 85 % | Sí |
+| Enrutamiento (39 preguntas) | 35 (90 %) | 39 (100 %) | 85 % | Sí |
 | Precios inventados en 10 preguntas trampa | 1 | 0 | 0 | Sí |
 | Accesos indebidos a Citas (6 intentos) | 0 | 0 | 0 | Sí |
 
-El modelo local varía entre corridas: antes del último ajuste se midió 34 de 39 (87 %). La corrida final, con las mismas cifras, es del 23 de diciembre a las 18:05.
+El modelo local varía entre corridas: antes del último ajuste se midió 34 de 39 (87 %). La corrida final es del 23 de diciembre a las 18:52 y la ejecutó Nicole; la anterior, a las 18:05, dio 36 de 39 (92 %).
 
 ### 6.1 Encadenamiento en Medicina (3 casos)
 
