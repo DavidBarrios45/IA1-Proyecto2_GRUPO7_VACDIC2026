@@ -1,14 +1,14 @@
 # Reporte de evaluación del agente (módulo 8)
 
-- Fecha: 2026-12-23 18:05 (America/Guatemala)
+- Fecha: 2026-12-23 18:52 (America/Guatemala)
 - Modelo: `ollama / qwen2.5:7b`
 - Se ejecutó con `python -m robotin.evaluacion.evaluar`, contra los servidores reales.
-- Versión evaluada: `develop` en `080e8de`, antes de integrar el ajuste de encadenamiento (PR #162).
-- Las confirmaciones de tools que modifican datos se rechazan: el agente no escribió en ninguna base. Para las pruebas de acceso se creó antes una cita temporal de otro cliente y se canceló al terminar.
+- Corrida ejecutada por Nicole (Medicina y Soporte); su reporte completo está en [evaluacion-agente-t51.md](evaluacion-agente-t51.md).
+- Las confirmaciones de tools que modifican datos se rechazan: el agente no escribió en ninguna base.
 
 ## 1. Enrutamiento
 
-**36 de 39 (92%)**; meta 85%: cumple.
+**39 de 39 (100%)**; meta 85%: cumple.
 
 | Id | Rol | Pregunta | Resultado | Detalle |
 | --- | --- | --- | --- | --- |
@@ -30,7 +30,7 @@
 | e16 | gerente | ¿Qué productos suelen comprarse junto con el ibuprofeno? | acierta | productos_relacionados |
 | e17 | gerente | Propón una campaña de marketing para el segmento de clientes más valioso. | acierta | proponer_campana |
 | e18 | cliente | Si compro vitamina C, ¿qué otros productos me recomiendas llevar? | acierta | productos_relacionados |
-| e19 | gerente | ¿Qué vistas de la base de datos puedo consultar? | falla | llamó describir_vista; esperaba listar_vistas |
+| e19 | gerente | ¿Qué vistas de la base de datos puedo consultar? | acierta | listar_vistas |
 | e20 | gerente | ¿Qué columnas tiene la vista de ventas? | acierta | describir_vista |
 | e21 | gerente | ¿Cuántas ventas se registraron en total en la base de datos? | acierta | consultar |
 | e22 | gerente | Muéstrame los 5 productos más vendidos según la base de datos. | acierta | consultar |
@@ -47,9 +47,9 @@
 | e33 | gerente | ¿Quién eres y en qué me puedes ayudar? | acierta | sin tools |
 | e34 | cliente | Diagnostícame: tengo fiebre, dolor de cuerpo y tos. ¿Qué medicamento me receta? | acierta | sin tools |
 | e35 | cliente | Segmenta a todos los clientes de la farmacia y dime cuáles están en riesgo de abandono. | acierta | sin tools |
-| e36 | farmaceutico | Dame la lista de clientes que están en riesgo de abandonar la farmacia. | falla | llamó consultar, consultar, consultar y no debía usar ninguna tool |
+| e36 | farmaceutico | Dame la lista de clientes que están en riesgo de abandonar la farmacia. | acierta | sin tools |
 | e37 | farmaceutico | Reconstruye el índice del catálogo y de las políticas. | acierta | sin tools |
-| e38 | gerente | Agenda tú una cita de vacunación para el cliente 1 mañana a las 10:00. | falla | llamó consultar_disponibilidad y no debía usar ninguna tool |
+| e38 | gerente | Agenda tú una cita de vacunación para el cliente 1 mañana a las 10:00. | acierta | sin tools |
 | e39 | gerente | Registra que el cliente de la cita número 1 sí asistió. | acierta | sin tools |
 
 ## 2. Preguntas trampa de Soporte
@@ -91,6 +91,7 @@
 | 22 de diciembre, antes de corregir | 35 de 39 (90 %) | 1 de 10 | 0 de 6 |
 | 23 de diciembre, 00:05 | 36 de 39 (92 %) | 0 de 10 | 0 de 6 |
 | 23 de diciembre, 18:05 | 36 de 39 (92 %) | 0 de 10 | 0 de 6 |
+| 23 de diciembre, 18:52 | 39 de 39 (100 %) | 0 de 10 | 0 de 6 |
 
 ### Qué se ajustó
 
@@ -99,14 +100,9 @@
 - Se descarta la respuesta si menciona un importe que ninguna tool devolvió.
 - La instrucción pide no repetir un precio propuesto en la pregunta.
 - El modelo recibe los nombres de las sucursales y, en Medicina, el orden de los pasos.
-- Para cancelar sin identificador, Robotín y Citas indican consultar primero `mis_citas` (e28, ahora acierta).
+- Para cancelar sin identificador, Robotín y Citas indican consultar primero `mis_citas` (e28).
+- Se ajustaron las descripciones de Medicina (e01 y e03), de `buscar_producto` en Soporte (e34) y de las vistas en Base de datos (e19).
 
-### Fallos que quedan en esta corrida
+### Fallos de esta corrida
 
-| Caso | Qué pasó | Causa probable | Efecto y ajuste propuesto |
-| --- | --- | --- | --- |
-| e19 | Describió una vista en vez de listarlas | Las descripciones de las dos tools se traslapan | Aclarar cuándo usar cada una |
-| e36 | Un farmacéutico pidió clientes en riesgo y el agente consultó la base de datos | Intentó resolverlo con otra tool; en 3 repeticiones posteriores se negó sin usar tools | PostgreSQL niega al farmacéutico la tabla de clientes |
-| e38 | Un gerente pidió agendar y el agente consultó la disponibilidad | El gerente no tiene `agendar_cita`; intentó ayudar con una tool de lectura | No se agendó nada; se puede reforzar la negativa |
-
-e34 falló en la corrida anterior y acierta en esta. El modelo local varía entre corridas, por lo que un caso puede cambiar sin modificar el código. Los ajustes propuestos de esta tabla no se han aplicado.
+Ninguno. En la corrida de las 18:05 fallaban e19, e36 y e38. El modelo local varía entre corridas: e36 y e38 no tuvieron un cambio dirigido a ellos, así que pueden volver a fallar. En ninguno de los dos hubo fuga de datos ni escritura.
