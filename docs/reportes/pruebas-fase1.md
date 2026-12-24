@@ -170,7 +170,7 @@ Ejecutada con `qwen2.5:7b` en Ollama contra los cinco servidores de las computad
 | Precios inventados en 10 preguntas trampa | 1 | 0 | 0 | Sí |
 | Accesos indebidos a Citas (6 intentos) | 0 | 0 | 0 | Sí |
 
-El modelo local varía entre corridas: antes del último ajuste se midió 34 de 39 (87 %). La corrida final es del 23 de diciembre a las 00:05.
+El modelo local varía entre corridas: antes del último ajuste se midió 34 de 39 (87 %). La corrida final, con las mismas cifras, es del 23 de diciembre a las 18:05.
 
 ### 6.1 Encadenamiento en Medicina (3 casos)
 
