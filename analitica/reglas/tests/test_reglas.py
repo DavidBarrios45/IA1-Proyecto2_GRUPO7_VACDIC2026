@@ -44,6 +44,36 @@ def test_nivel_invalido():
         R.construir_canastas(_detalle([[1, 2]]), _producto(), nivel="inexistente")
 
 
+def _conjunto_de_reglas(reglas):
+    """Representa cada regla como (antecedente, consecuente) para poder comparar dos minados."""
+    return {
+        (tuple(sorted(a)), tuple(sorted(c)))
+        for a, c in zip(reglas["antecedents"], reglas["consequents"])
+    }
+
+
+def test_reparametrizar_cambia_las_reglas():
+    """Mismo dataset + parametros distintos => reglas distintas, SIN editar codigo.
+
+    Es el criterio de aceptacion de T5.2 (#49): el pipeline re-mina sobre otra
+    configuracion y las reglas cambian solo por parametros (soporte/confianza),
+    que en el pipeline llegan por papermill/entorno.
+    """
+    canastas = [[1, 2]] * 20 + [[3, 4]] * 8 + [[1, 3]] * 4
+    candidatas = R.construir_canastas(_detalle(canastas), _producto(), "nombre")
+
+    amplias = R.minar_reglas(candidatas, soporte_min=0.1, confianza_min=0.3)
+    estrictas = R.minar_reglas(candidatas, soporte_min=0.3, confianza_min=0.8)
+
+    assert not amplias.empty and not estrictas.empty  # ambas configuraciones producen reglas
+    # Subir soporte/confianza filtra reglas debiles: el resultado es un subconjunto estricto.
+    assert len(estrictas) < len(amplias)
+    assert _conjunto_de_reglas(estrictas) < _conjunto_de_reglas(amplias)
+    # La regla fuerte A<->B sobrevive en ambas; el par debil {C,D} solo esta en la amplia.
+    assert any("C" in a or "C" in c for a, c in _conjunto_de_reglas(amplias))
+    assert all("C" not in a and "C" not in c for a, c in _conjunto_de_reglas(estrictas))
+
+
 def test_minar_reglas_encuentra_par_fuerte():
     # 20 canastas {A,B} y pocas con otros: A<->B debe salir con lift > 1.
     canastas = [[1, 2]] * 20 + [[3, 4]] * 3 + [[1, 3]] * 2
