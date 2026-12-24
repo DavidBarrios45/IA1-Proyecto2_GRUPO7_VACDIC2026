@@ -1359,7 +1359,7 @@
         ],
         "name": "describir_vista",
         "title": "Describir vista o tabla",
-        "description": "Devuelve las columnas, tipos de dato, descripciones y una consulta de ejemplo de una vista o tabla visible para el rol actual.",
+        "description": "Devuelve las columnas, tipos de dato, descripciones y una consulta de ejemplo de UNA sola vista o tabla específica cuyo nombre ya se conoce (por ejemplo v_catalogo_publico). No la uses para listar todas las vistas disponibles; para eso usa listar_vistas.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1442,7 +1442,7 @@
         ],
         "name": "listar_vistas",
         "title": "Listar vistas disponibles",
-        "description": "Lista las vistas y tablas del esquema farmacia que el rol del usuario autenticado tiene permiso de leer en PostgreSQL.",
+        "description": "Enumera los nombres de todas las vistas y tablas del esquema farmacia que el rol del usuario autenticado puede consultar en PostgreSQL (sin argumentos). Úsala cuando pregunten qué vistas o tablas existen o se pueden consultar; no muestra columnas.",
         "inputSchema": {
           "type": "object",
           "additionalProperties": false
