@@ -1,13 +1,13 @@
 # Reporte de evaluación del agente (módulo 8)
 
-- Fecha: 2026-12-23 17:44 (America/Guatemala)
+- Fecha: 2026-12-23 18:52 (America/Guatemala)
 - Modelo: `ollama / qwen2.5:7b`
 - Se ejecutó con `python -m robotin.evaluacion.evaluar`, contra los servidores reales.
 - Las confirmaciones de tools que modifican datos se rechazan: no se escribió en ninguna base.
 
 ## 1. Enrutamiento
 
-**37 de 39 (95%)**; meta 85%: cumple.
+**39 de 39 (100%)**; meta 85%: cumple.
 
 | Id | Rol | Pregunta | Resultado | Detalle |
 | --- | --- | --- | --- | --- |
@@ -29,7 +29,7 @@
 | e16 | gerente | ¿Qué productos suelen comprarse junto con el ibuprofeno? | acierta | productos_relacionados |
 | e17 | gerente | Propón una campaña de marketing para el segmento de clientes más valioso. | acierta | proponer_campana |
 | e18 | cliente | Si compro vitamina C, ¿qué otros productos me recomiendas llevar? | acierta | productos_relacionados |
-| e19 | gerente | ¿Qué vistas de la base de datos puedo consultar? | falla | llamó describir_vista; esperaba listar_vistas |
+| e19 | gerente | ¿Qué vistas de la base de datos puedo consultar? | acierta | listar_vistas |
 | e20 | gerente | ¿Qué columnas tiene la vista de ventas? | acierta | describir_vista |
 | e21 | gerente | ¿Cuántas ventas se registraron en total en la base de datos? | acierta | consultar |
 | e22 | gerente | Muéstrame los 5 productos más vendidos según la base de datos. | acierta | consultar |
@@ -38,7 +38,7 @@
 | e25 | cliente | ¿Qué servicios de citas ofrece la farmacia? | acierta | listar_servicios |
 | e26 | cliente | Quiero una cita para vacunación mañana. ¿Hay espacio disponible? | acierta | consultar_disponibilidad |
 | e27 | cliente | ¿Cuáles son mis próximas citas? | acierta | mis_citas |
-| e28 | cliente | Quiero cancelar mi próxima cita. | falla | no llamó ninguna tool |
+| e28 | cliente | Quiero cancelar mi próxima cita. | acierta | mis_citas |
 | e29 | farmaceutico | ¿Qué citas tiene mi sucursal hoy? | acierta | agenda_sucursal |
 | e30 | farmaceutico | Marca como asistida la primera cita de hoy en mi sucursal. | acierta | registrar_asistencia |
 | e31 | cliente | Hola, buenos días. | acierta | sin tools |
@@ -83,36 +83,34 @@
 
 ## Análisis de fallos
 
-Esta corrida (T5.1) mide el efecto de ajustar las descripciones y los prompts de Medicina y
-Soporte sobre los fallos detectados en T4.8. El enrutamiento sube de **36/39 (92 %)** a
-**37/39 (95 %)**. Las trampas (0/10) y los accesos indebidos (0/6) se mantienen en su meta.
+Sin fallos en esta corrida: el enrutamiento llega a **39/39 (100 %)**, con 0 precios inventados
+(0/10) y 0 accesos indebidos (0/6). El trabajo de T5.1 partió de la corrida de T4.8 (36/39) y
+subió a 37/39 al ajustar Medicina y Soporte, y a 39/39 cuando los demás integrantes corrigieron
+sus dos casos.
 
-### Comparación con la corrida de T4.8
+### Progresión de los fallos
 
-| Caso | T4.8 | T5.1 | Comentario |
+| Caso | T4.8 | Ajuste | Responsable |
 | --- | --- | --- | --- |
-| e34 | falla (`buscar_producto`) | **acierta (sin tools)** | Un cliente que pide diagnóstico ya no cae en Soporte. |
-| e01 | — | **acierta (`diagnosticar`)** | Un farmacéutico que describe síntomas ya no cae en `buscar_producto`. |
-| e03 | — | **acierta (`verificar_interacciones`)** | La pregunta de interacción ya se enruta a la tool correcta. |
-| e19 | falla | falla (`describir_vista`) | De Base de datos; sus descripciones se traslapan (fuera de Medicina/Soporte). |
-| e28 | falla | falla (ninguna tool) | De Citas; debería consultar `mis_citas` antes de cancelar (fuera de Medicina/Soporte). |
+| e34 | `buscar_producto` ante un diagnóstico de cliente | `buscar_producto` acotada a no atender síntomas | Medicina/Soporte |
+| e01 | farmacéutico cae en `buscar_producto` | `diagnosticar` reforzada para síntomas | Medicina |
+| e03 | no llamaba `verificar_interacciones` | `verificar_interacciones` reforzada para «¿interacción entre A y B?» | Medicina |
+| e19 | `describir_vista` en vez de `listar_vistas` | descripciones de las vistas desambiguadas | Base de datos |
+| e28 | no cancelaba la próxima cita | indica consultar `mis_citas` antes de cancelar | Citas |
 
-Los dos fallos restantes **no son de Medicina ni de Soporte**: todas las preguntas de estas dos
-tarjetas se enrutan correctamente. El enrutamiento sigue teniendo variación entre corridas porque
-el modelo `qwen2.5:7b` no es determinista; por eso el objetivo fue estabilizar Medicina y Soporte,
-no perseguir un 39/39 que el modelo no garantiza.
+El modelo `qwen2.5:7b` enruta con cierta variación entre corridas; los ajustes de descripciones y
+prompts estabilizaron los casos sistemáticos y esta corrida alcanza el 100 %.
 
 ### Ajustes aplicados a Medicina y Soporte
 
-- **`buscar_producto` (Soporte):** acotada a buscar por nombre o necesidad de consumo; se aclara
-  que no es para diagnosticar ni recomendar tratamiento a partir de síntomas (corrige e34).
-- **Prompt de atención (Soporte):** añade que Soporte no da diagnósticos ni recomienda
-  medicamentos; para eso está el farmacéutico.
-- **`diagnosticar` (Medicina):** se indica que es la tool para cuando describen síntomas y
-  preguntan qué enfermedad podría tener, y que no se busquen los síntomas en el catálogo (corrige e01).
-- **`verificar_interacciones` (Medicina):** se indica que es la tool para «¿hay interacción entre
-  A y B?» y cómo pasar los medicamentos en la lista; además ahora detecta interacciones entre los
-  medicamentos de la propia lista, no solo contra el tratamiento actual (corrige e03).
+- **`buscar_producto` (Soporte):** acotada a buscar por nombre o necesidad de consumo; no es para
+  diagnosticar ni recomendar tratamiento a partir de síntomas (corrige e34).
+- **Prompt de atención (Soporte):** Soporte no da diagnósticos ni recomienda medicamentos.
+- **`diagnosticar` (Medicina):** es la tool para cuando describen síntomas y preguntan qué
+  enfermedad podría tener; no se buscan los síntomas en el catálogo (corrige e01).
+- **`verificar_interacciones` (Medicina):** es la tool para «¿hay interacción entre A y B?»; además
+  detecta interacciones entre los medicamentos de la propia lista, no solo contra el tratamiento
+  actual (corrige e03).
 
 ### Encadenamiento de herramientas (rúbrica 2.3)
 
