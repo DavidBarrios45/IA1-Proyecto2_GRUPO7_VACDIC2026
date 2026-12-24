@@ -75,7 +75,7 @@ func registrarHerramientas(s *mcp.Server, motor Motor) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "buscar_producto",
 		Title:       "Buscar producto",
-		Description: "Busca productos del catálogo por significado y devuelve cada coincidencia con su fuente (documento y fila). Si nada supera el umbral de similitud, responde que no tiene información.",
+		Description: "Busca productos del catálogo por su nombre o por la necesidad de consumo que describe el cliente (p. ej. «algo para la tos») y devuelve cada coincidencia con su fuente (documento y fila). No es para diagnosticar ni recomendar un tratamiento a partir de síntomas: si el cliente describe síntomas y pide un diagnóstico o qué medicamento tomar, no uses esta tool, porque Soporte no da indicaciones médicas. Si nada supera el umbral de similitud, responde que no tiene información.",
 		Annotations: soloLectura,
 	}, buscarProducto(motor))
 

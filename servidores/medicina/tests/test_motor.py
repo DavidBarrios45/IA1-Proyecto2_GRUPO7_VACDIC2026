@@ -86,3 +86,19 @@ def test_datos_insuficientes_no_diagnostican(motor):
     resultado = motor.consultar({"edad": 30, "presentes": []})
     assert resultado["diagnostico"] is None
     assert resultado["requiere_referencia"] is True
+
+
+def test_verificar_detecta_interaccion_entre_medicamentos_de_la_lista(motor):
+    # verificar_interacciones debe cruzar los medicamentos de la lista entre si:
+    # ibuprofeno + warfarina en la misma lista marca al ibuprofeno como no seguro.
+    resultado = motor.verificar({"medicamentos": ["ibuprofeno_400", "warfarina"]})
+    ibu = next(m for m in resultado["medicamentos"] if m.get("medicamento") == "ibuprofeno_400")
+    assert ibu["seguro"] is False
+    motivos = [(h["motivo"], h["detalle"]) for h in ibu["hallazgos"]]
+    assert ("interaccion", "warfarina") in motivos
+
+
+def test_verificar_un_solo_medicamento_sin_interaccion_es_seguro(motor):
+    # Control: sin otro medicamento concomitante no se inventan interacciones.
+    resultado = motor.verificar({"medicamentos": ["ibuprofeno_400"]})
+    assert resultado["medicamentos"][0]["seguro"] is True

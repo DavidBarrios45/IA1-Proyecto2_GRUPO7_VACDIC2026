@@ -133,6 +133,11 @@ cargar_perfil(Consulta) :-
 %  Para cada medicamento pedido, reúne TODOS los motivos de descarte que las
 %  reglas r15..r19 encuentran (alergia, contraindicación, edad, embarazo e
 %  interacción). seguro=true si no hay ninguno.
+%
+%  Los medicamentos de la propia lista cuentan ADEMÁS como tratamiento
+%  concomitante entre sí: así r19 detecta interacciones ENTRE los medicamentos
+%  pedidos (p. ej. ibuprofeno con warfarina), no solo contra el tratamiento_actual
+%  que ya tomaba el paciente.
 % =============================================================================
 verificar_medicamentos_json(JsonEntrada, JsonSalida) :-
     atom_json_dict(JsonEntrada, Consulta, []),
@@ -140,10 +145,28 @@ verificar_medicamentos_json(JsonEntrada, JsonSalida) :-
         cargar_perfil(Consulta),
         valor_dict(medicamentos, Consulta, [], MedsCrudas),
         lista_atomos(MedsCrudas, Medicamentos),
+        asertar_interacciones_lista(Medicamentos),
         findall(D, ( member(M, Medicamentos), verificacion_dict(M, D) ), Lista),
         dict_create(Resultado, verificacion, [medicamentos-Lista])
     )),
     atom_json_dict(JsonSalida, Resultado, []).
+
+% Añade el principio activo de cada medicamento de la lista como tratamiento_actual,
+% para que r19 (motivo_descarte_farmacologico/interaccion) cruce los medicamentos
+% pedidos entre sí. Evita duplicar un principio que ya estaba (tratamiento previo del
+% paciente u otra entrada de la lista), que generaría hallazgos repetidos. Para una
+% entrada que no es del catálogo (p. ej. warfarina, un anticoagulante que la farmacia
+% no dispensa) usa el átomo tal cual, porque igual es un principio válido en interaccion/2.
+asertar_interacciones_lista(Medicamentos) :-
+    forall( ( member(M, Medicamentos),
+              principio_para_interaccion(M, Principio),
+              \+ tratamiento_actual(consulta, Principio) ),
+            assertz(user:tratamiento_actual(consulta, Principio)) ).
+
+principio_para_interaccion(Entrada, Principio) :-
+    ( resolver_medicamento(Entrada, MedId)
+    ->  medicamento(MedId, _, Principio, _)
+    ;   a_atomo(Entrada, Principio) ).
 
 verificacion_dict(Entrada, D) :-
     resolver_medicamento(Entrada, MedId),

@@ -166,11 +166,14 @@ def crear_app(
         candidatas: Optional[list[str]] = None,
         dias_evolucion: Optional[int] = None,
     ) -> dict:
-        """Razona el diagnóstico más probable a partir de los síntomas presentes y
-        ausentes del paciente. Devuelve el diagnóstico, su nivel y puntaje, las
-        probabilidades por enfermedad, los signos de alarma detectados y si el
-        paciente requiere referencia médica. No inventa: si los datos no alcanzan,
-        el diagnóstico es nulo y pide referencia."""
+        """Úsala cuando describan los síntomas de un paciente y pregunten qué
+        enfermedad podría tener o cuál es el diagnóstico probable (p. ej. «tiene
+        fiebre y tos, ¿qué podría tener?»); no busques los síntomas en el catálogo
+        de productos. Razona el diagnóstico más probable a partir de los síntomas
+        presentes y ausentes del paciente. Devuelve el diagnóstico, su nivel y
+        puntaje, las probabilidades por enfermedad, los signos de alarma detectados
+        y si el paciente requiere referencia médica. No inventa: si los datos no
+        alcanzan, el diagnóstico es nulo y pide referencia."""
         _validar_rango(edad=edad, dias_evolucion=dias_evolucion)
         resultado = obtener().consultar(
             _consulta(presentes, ausentes, edad, sexo, embarazo,
@@ -238,11 +241,15 @@ def crear_app(
         tratamiento_actual: Optional[list[str]] = None,
         candidatas: Optional[list[str]] = None,
     ) -> dict:
-        """Verifica, para cada medicamento indicado, si es seguro para el paciente:
-        revisa alergias, contraindicaciones (diagnóstico, crónicas o embarazo),
-        edad mínima e interacciones con su tratamiento actual. Cada medicamento
-        vuelve con 'seguro' y la lista de 'hallazgos' que lo descartarían. Acepta
-        el id del catálogo (p. ej. 'ibuprofeno_400') o el principio activo."""
+        """Úsala cuando pregunten si dos o más medicamentos interactúan entre sí, o
+        si un medicamento es seguro para el paciente. Para «¿hay interacción entre A
+        y B?», pásalos juntos en 'medicamentos': ['A', 'B']. Verifica, para cada
+        medicamento indicado, si es seguro para el paciente: revisa alergias,
+        contraindicaciones (diagnóstico, crónicas o embarazo), edad mínima e
+        interacciones con su tratamiento actual y con los demás medicamentos de la
+        lista. Cada medicamento vuelve con 'seguro' y la lista de 'hallazgos' que lo
+        descartarían. Acepta el id del catálogo (p. ej. 'ibuprofeno_400') o el
+        principio activo."""
         _exigir_lista("medicamentos", medicamentos)
         _validar_rango(edad=edad)
         consulta = {
@@ -349,14 +356,24 @@ def crear_app(
     def consulta_paciente(sintomas: str) -> str:
         return (
             "Eres el asistente clínico de una farmacia. Atiende esta consulta usando "
-            "SOLO las tools de Medicina. Procede así:\n"
+            "SOLO las tools de Medicina. Ejecuta los pasos EN ORDEN y NO escribas tu "
+            "respuesta final hasta completar todos los que apliquen: después de recibir "
+            "el resultado de una tool, continúa de inmediato con el siguiente paso "
+            "llamando a la siguiente tool. Procede así:\n"
             "1. Llama a `diagnosticar` con los síntomas presentes y ausentes del paciente.\n"
             "2. Si hay signos de alarma o el motor pide referencia, recomienda acudir a "
             "valoración médica antes que cualquier medicamento.\n"
             "3. Si procede, llama a `recomendar_medicamento` y ofrece solo los medicamentos "
             "que el motor marque como seguros, con la dosis de referencia que devuelve "
             "(nunca inventes dosis).\n"
-            "4. Explica tu razonamiento citando las reglas (r01..r20) que devuelve el motor.\n\n"
+            "4. Para cada medicamento recomendado, llama a `revisar_existencias` en la "
+            "sucursal del farmacéutico para confirmar si hay disponibilidad.\n"
+            "5. Si alguno no está disponible o el motor lo descartó, llama a "
+            "`sugerir_alternativa` para proponer una opción segura del mismo propósito, y "
+            "revisa también sus existencias.\n"
+            "6. Explica tu razonamiento citando las reglas (r01..r20) que devuelve el motor "
+            "y cierra recordando que esta orientación no sustituye la valoración de un "
+            "profesional de la salud.\n\n"
             f"Síntomas y datos del paciente: {sintomas}"
         )
 
