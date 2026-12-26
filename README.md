@@ -4,6 +4,8 @@ Proyecto 2 · Inteligencia Artificial 1 · USAC · Escuela de Vacaciones Diciemb
 
 Sistema con fines exclusivamente académicos. Los datos son ficticios y no sustituye el criterio de un profesional de la salud.
 
+[Video demostrativo de Robotín · 2 minutos (MP4)](docs/video/Robotin.mp4) · [Índice por escena y transcripción](docs/video/README.md)
+
 ## Equipo
 
 | Integrante | Persona | Componentes |
