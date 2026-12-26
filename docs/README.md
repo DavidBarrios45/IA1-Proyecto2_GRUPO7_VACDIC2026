@@ -1,5 +1,7 @@
 # Documentación
 
+Para comenzar, abre el [manual de Robotín por rol](usuario/README.md).
+
 | Carpeta | Contenido |
 |---|---|
 | `enunciado/` | Enunciado oficial (PDF) |
