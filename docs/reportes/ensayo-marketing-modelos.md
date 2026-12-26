@@ -5,7 +5,7 @@ Fecha del ensayo: 22 de diciembre de 2026.
 ## Objetivo
 
 Verificar el flujo completo del día de calificación sobre una base de datos alterna:
-1. Cargar una base alterna en PostgreSQL 16 y aplicar `bd/farmacia/04_roles.sql`.
+1. Cargar una base alterna en PostgreSQL 16 y aplicar `bd/farmacia/roles.sql`.
 2. Ejecutar el pipeline maestro (`python -m analitica.pipeline.ejecutar`) con nuevos parámetros (`FECHA_CORTE`, `MODELO_ABANDONO`, `UMBRAL_ABANDONO`, `SOPORTE_MIN`, `CONFIANZA_MIN`).
 3. Reiniciar el Servidor MCP de Marketing (`:8003/mcp`) apuntando a los artefactos recién publicados en `models/` y comprobar que `riesgo_abandono`, `clientes_en_riesgo` y `productos_relacionados` responden con los nuevos metadatos y predicciones sin editar código.
 4. Decidir `k` en vivo con `evaluar_k` y ejecutar `segmentar_clientes`, `describir_segmento` y `proponer_campana` sobre la base alterna.
