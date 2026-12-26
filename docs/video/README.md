@@ -1,41 +1,25 @@
-# Robotín · Recorrido de dos minutos
+# Robotín · Video demostrativo v2 (1 min 42 s)
 
-[Ver o descargar el video en MP4](Robotin.mp4). Si GitHub solo ofrece la ficha del archivo, pulsa **Download raw file**. El texto de pantalla contiene toda la explicación. La música es instrumental.
+[Ver o descargar el video en MP4](Robotin.mp4) (1920 × 1080, 30 fps, H.264 + AAC, 22.5 MB). Si GitHub solo ofrece la ficha del archivo, pulsa **Download raw file**. Incluye narración en español generada localmente con **Kokoro (`em_alex`)**, subtítulos sincronizados, música instrumental y efectos de sonido puntuales.
 
-## Índice y transcripción descriptiva
+## Índice y narración por escena
 
-| Inicio | Cuenta o proceso | Demostración |
-|---|---|---|
-| 00:00 | Inicio | El formulario de Robotín solicita usuario y contraseña. |
-| 00:07,5 | Cliente | La cuenta tiene Soporte, Marketing, Base de datos y Citas. |
-| 00:15 | Soporte | «¿Qué formas de pago aceptan?» recupera la política de pagos. El documento menciona efectivo en quetzales y tarjetas. |
-| 00:22,5 | Pregunta trampa | «¿Cuánto cuesta Vibranium-X?» El producto no figura en el catálogo y la herramienta evita ofrecer un precio aproximado. |
-| 00:30 | Acceso denegado | PostgreSQL rechaza el conteo de ventas privadas con el rol cliente. |
-| 00:37,5 | Citas | Se revisan los argumentos para agendar una asesoría en Zona 1 a las 10:00. |
-| 00:45 | Reserva | La traza de alta muestra la cita 8, de 10:00 a 10:30. |
-| 00:52,5 | Cancelación | La segunda confirmación cancela la misma cita. La traza devuelve el estado final. |
-| 01:00 | Farmacéutico | La cuenta de Zona 1 tiene acceso a Medicina. |
-| 01:07,5 | Medicina | «¿Hay vitamina C en Zona 1?» La tarjeta devuelve 52 unidades en la consulta de ejemplo. |
-| 01:15 | Gerente | Las cinco tarjetas están disponibles. Marketing ofrece ocho herramientas. |
-| 01:22,5 | Consulta encadenada | «¿Cuántas sucursales hay?» Robotín llama a `listar_vistas` y `consultar`. La base devuelve cuatro. |
-| 01:30 | MCP Inspector | El gerente prueba `riesgo_abandono` con el cliente 15 en Marketing. |
-| 01:37,5 | Pipeline | Se muestran el comando, los tiempos de M9 a M12 y la publicación de los cuatro archivos en una carpeta de ensayo. |
-| 01:45 | Riesgo en Robotín | La probabilidad de abandono es 26,24 %, por debajo del umbral de 65 %. |
-| 01:52,5 | Productos relacionados en Robotín | La regla de vitamina C y Vibranium-C tiene una confianza de 52,53 %. Es una asociación estadística de compras. |
+| Inicio | Duración | Escena | Contenido |
+|---|---:|---|---|
+| 00:00.0 | 7.52 s | `s01_intro` | Presentación de Robotín (mascota SVG animada con *lip-sync*): una misma farmacia, tres cuentas distintas y cinco tarjetas MCP protegidas. |
+| 00:07.5 | 10.52 s | `s02_arquitectura` | Mapa animado de red MCP (Medicina `:8001`, Soporte `:8002`, Marketing `:8003`, Base de datos `:8004`, Citas `:8005`) conectado con JWT HS256 y permisos por rol. |
+| 00:18.0 | 7.66 s | `s03_cliente_acceso` | Rol **Cliente** (`cliente15`): cuatro tarjetas activas y Medicina bloqueada en descubrimiento mediante `roles.yaml`. |
+| 00:25.7 | 10.21 s | `s04_soporte_trampa` | **Soporte RAG** (`chromem-go`): responde pagos desde `04_formas_de_pago.md` (quetzales y tarjetas) y con *Vibranium-X* admite que no figura en el catálogo en lugar de inventar precio. |
+| 00:35.9 | 9.15 s | `s05_rls_bloqueo` | Defensa en profundidad: PostgreSQL rechaza `SELECT COUNT(*) FROM v_ventas_detalle` con el rol cliente (escudo RLS / GRANT). |
+| 00:45.1 | 11.11 s | `s06_citas_flujo` | **Citas** en Zona 1 (`2027-01-07 10:00–10:30`): cursor animado pulsando **Confirmar**, alta de la cita #8 (`4.60 s`) y cancelación (`2.30 s`) tras segunda confirmación. |
+| 00:56.2 | 9.43 s | `s07_farmaceutico` | Rol **Farmacéutico** (`farm.zona1`): desbloquea Medicina (SWI-Prolog) y consulta Vitamina C (`52` unidades disponibles, sin receta). |
+| 01:05.6 | 9.10 s | `s08_gerente_cadena` | Rol **Gerente**: las cinco tarjetas activas (Marketing con 8 herramientas) y consulta encadenada `listar_vistas` (`1.03 s`) → `consultar(v_sucursales)` (`1.02 s`) → **4 sucursales**. |
+| 01:14.7 | 9.50 s | `s09_pipeline_datos` | **Fase 2 · Pipeline M9–M12**: gráfica animada con tiempos reales (`m9`: `0.574 s`, `m10`: `16.156 s`, `m11`: `14.033 s`, `m12`: `2.665 s`, publicación: `0.001 s`, total **`33.43 s`** sobre 6 100 ventas) y vista de MCP Inspector (`riesgo_abandono`). |
+| 01:24.2 | 17.75 s | `s10_marketing_cierre` | Gauge radial de abandono del cliente 15 (**`26.24 %`** vs umbral **`65 %`**), regla de asociación Vitamina C → Vibranium-C (**`52.53 %`** confianza, lift `6.16`, top-5 `+13.04 %`) y cierre del Grupo 7 · IA 1 · USAC. |
 
-## Procedencia
+## Procedencia y especificaciones técnicas
 
-Se combinaron capturas de Robotín y MCP Inspector con salidas de llamadas
-autenticadas desde el cliente MCP del proyecto. Los paneles oscuros presentan
-esas salidas y un resumen de `tiempos.json` para facilitar la lectura.
-Las pantallas pertenecen a sesiones distintas. La publicación del pipeline
-se ensayó en un destino aislado. Las consultas de Marketing usan los
-modelos que ya estaban activos en la red del equipo.
-
-Se usaron los datos ficticios del proyecto. Los resultados pueden cambiar
-al cargar otra base o al actualizar el catálogo. La demostración es académica
-y no sustituye el criterio de un profesional de la salud.
-
-La composición se realizó con [Hyperframes](https://github.com/heygen-com/hyperframes)
-y música original de Sound. Se revisaron los cortes y el archivo codificado
-para comprobar que las escenas animadas conservaran el movimiento.
+- **Capturas y datos reales:** se reutilizaron las capturas auténticas de Robotín (Streamlit), MCP Inspector y salidas de cliente MCP / `tiempos.json` de los datos ficticios de práctica del proyecto. Ninguna cifra fue inventada.
+- **Composición editable:** [HyperFrames](https://github.com/heygen-com/hyperframes) `0.10.75` (proyecto fuente editable conservado fuera del repositorio), GSAP y rig SVG determinístico (`robotin-rig.js`) con *lip-sync* precalculado a 30 fps.
+- **Audio:** narración local con **Kokoro-82M ONNX (`em_alex`, español)**, música instrumental original a volumen reducido bajo la voz (`0.13`, fade-in `0.8 s`, fade-out `2.4 s`) y 8 efectos SFX puntuales. Mezcla verificada por medición (`ffmpeg loudnorm`): `-17.89 LUFS` integrados, pico verdadero `-1.04 dBTP`, rango dinámico `5.70 LU`.
+- **Descargo:** demostración exclusivamente académica con datos ficticios; no sustituye el criterio de un profesional de la salud.
