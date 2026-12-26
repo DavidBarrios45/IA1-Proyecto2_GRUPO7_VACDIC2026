@@ -64,5 +64,4 @@ es de 20 minutos. Abre los siguientes resultados durante la explicación.
 - [ ] Repetir el recorrido sin apuntes y registrar las dudas que queden.
 - [ ] Verificar la versión publicada por el capitán, los enlaces, los permisos
       y que los adjuntos no incluyan credenciales ni archivos de entorno.
-- [ ] Entregar individualmente en UEDI antes de las 23:59 del 27/12/2026
-      y conservar la constancia.
+- [x] Entrega individual en UEDI confirmada en el [registro del equipo](entregas-uedi.md).
