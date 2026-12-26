@@ -94,6 +94,10 @@ jobs:
     name: Limpieza
     uses: ./.github/workflows/limpieza.yml
 
+  quiebres:
+    name: Quiebres
+    uses: ./.github/workflows/quiebres.yml
+
   reglas:
     name: Reglas
     uses: ./.github/workflows/reglas.yml
@@ -174,7 +178,7 @@ jobs:
   completo:
     name: CI completo
     if: always()
-    needs: [medicina, soporte, marketing, base-datos, citas, limpieza, reglas, abandono, robotin, secretos]
+    needs: [medicina, soporte, marketing, base-datos, citas, limpieza, quiebres, reglas, abandono, robotin, secretos]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
