@@ -40,7 +40,7 @@ solicitud fuera del alcance del modelo.
 La matriz resume el contrato de [roles.yaml](../../robotin/config/roles.yaml).
 El cliente de Robotín descubre las tarjetas del rol en paralelo mediante
 `MultiServerMCPClient`, consulta los recursos y prompts registrados y filtra
-las herramientas por la lista permitida. Si una tarjeta no responde en ocho
+las herramientas por la lista permitida. Si una tarjeta no responde en 30
 segundos, se marca como no disponible y las demás siguen operativas.
 
 El agente usa LangChain y LangGraph, con un máximo de ocho llamadas al modelo
@@ -139,6 +139,36 @@ plantillas. Si dos tarjetas ofrecen una herramienta con el mismo nombre,
 el cliente antepone la clave del servidor y conserva el nombre original para
 comprobar si requiere confirmación. La falta de Soporte impide consultar sus
 políticas, pero el gerente aún puede consultar la agenda de Citas.
+
+## Una pregunta con dos herramientas
+
+El [diagrama de la consulta encadenada](../reportes/secuencia-encadenada.md)
+muestra cómo Medicina combina reglas e inventario. Otro ejemplo comprobable
+desde gerencia es «¿Cuántas sucursales hay?». El flujo observado fue el siguiente.
+
+```mermaid
+sequenceDiagram
+    actor G as Gerente
+    participant R as Robotín
+    participant B as Base de datos MCP
+    participant P as PostgreSQL
+    G->>R: ¿Cuántas sucursales hay?
+    R->>B: listar_vistas con JWT de gerente
+    B->>P: Enumerar relaciones visibles
+    P-->>B: Vistas y tablas autorizadas
+    B-->>R: Incluye v_sucursales
+    R->>B: consultar SELECT COUNT(*) FROM v_sucursales
+    B->>P: Transacción de solo lectura con robotin_gerente
+    P-->>B: Una fila con el conteo
+    B-->>R: Filas y SQL ejecutado
+    R-->>G: Resultado y dos trazas
+```
+
+Si se necesitan nombres de columnas, usar `describir_vista` antes de
+construir el SELECT. La vista elegida depende de la cuenta. El servidor
+limita la consulta a una sentencia de lectura, aplica un tiempo máximo
+de cinco segundos y devuelve hasta 500 filas. Véanse las
+[vistas y permisos](vistas-sql.md) y el [script de roles](../../bd/farmacia/roles.sql).
 
 ## Secuencia de una reserva
 
@@ -278,13 +308,56 @@ reinicia Marketing después de completar la publicación. El
 [ensayo de consumo](../reportes/ensayo-marketing-modelos.md) contrasta
 predicciones y recomendaciones antes y después del reinicio.
 
-## Insumos por integrar
+## Decisiones y evidencias del equipo
 
-- Nicole aporta el reporte final de reglas de asociación (#59); los esquemas
-  de Medicina y Soporte y las decisiones de RAG están integrados.
-- Álvaro aporta el reporte del clasificador de abandono (#61). Ya se
-  integraron la implementación y la exportación de M11 (#42 y #51). Los esquemas de Base de datos y Marketing, las decisiones de
-  K-means y los permisos y vistas de Farmacia están integrados.
-- David aporta la secuencia final de Robotín con los cinco servidores y los
-  reportes de pronóstico y evaluación (#65 y #66). Los contratos
-  `roles.yaml`, `servers.yaml` y el descubrimiento están integrados.
+### Conocimiento y compras · Nicole
+
+Soporte divide el catálogo por fila y las políticas por sección, con un
+objetivo de 800 caracteres por fragmento. Esto mantiene el precio junto a
+su producto y permite citar el archivo de origen. Con `nomic-embed-text`
+se antepone `search_document:` al documento y `search_query:` a la consulta.
+En la calibración de ejemplo, los aciertos quedaron desde 0,66 y las
+preguntas trampa hasta 0,63. El umbral 0,65 separó ambos grupos. Si se
+cambia el modelo, reconstruir el índice y volver a medir antes de adoptar
+el mismo límite. Revisar el recurso `soporte://indice` tras la actualización.
+
+- [Medicina y Prolog](../../servidores/medicina/README.md) y [Soporte y RAG](../../servidores/soporte/README.md).
+- [M12 y contraste con los más vendidos](../reportes/reglas-modulo12.md).
+
+### Datos y segmentación · Álvaro
+
+Las [ocho variables predeterminadas](../../servidores/marketing/src/clustering/features.ts)
+son recencia, frecuencia, gasto, ticket medio, uso de promociones, descuento
+medio, diversidad de categorías y afiliación. El [ensayo alterno](../reportes/ensayo-marketing-modelos.md)
+comparó k de 2 a 6. La silueta fue máxima con dos grupos (0,4153 frente
+a 0,3025 con tres), aunque la inercia bajaba al agregar centroides.
+Se eligieron dos grupos de 110 y 9 clientes. Repetir `evaluar_k` y revisar
+los perfiles antes de lanzar una campaña sobre una base distinta.
+
+El [modelo M11](../../models/abandono/metrics.json) versión 1.0.0 utiliza
+15 variables históricas, un horizonte de 60 días y un umbral de 0,65.
+Con el corte del 1 de octubre de 2026 recuperó 39 de 42 abandonos.
+El [informe de validación del PR #176](https://github.com/DavidBarrios45/IA1-Proyecto2_GRUPO7_VACDIC2026/blob/7f866f3b8d20913a87f1b44a7ee3800265b28a47f23f2f0a0900744648c766bf/docs/reportes/abandono-modulo11.md)
+detalla la comparación. El número de segmento y la probabilidad de abandono
+responden a preguntas distintas.
+
+### Integración de datos y agenda · Enner
+
+Contrastar el [reporte de limpieza](../reportes/limpieza.md) con los
+[tiempos del ensayo en dos bases](../reportes/ensayo-pipeline.md).
+Comprobar el montaje de modelos tras reiniciar Marketing comparando
+versión, corte y umbral con los archivos de la corrida. La versión por sí
+sola puede repetirse. Para Citas, comprobar la [sincronización de Calendar](citas-google.md)
+y la [política SQL de identidad y concurrencia](../../bd/citas/citas.sql).
+
+### Agente y decisiones de inventario · David
+
+La [evaluación del agente](../reportes/evaluacion-agente.md) mide
+enrutamiento y preguntas trampa. Las escrituras se rechazan en esa suite,
+por lo que su resultado se complementa con las [pruebas de integración](../reportes/pruebas-fase1.md).
+El [informe M10](../reportes/bi-modulo10.md) documenta quiebres, comparación
+temporal y compras sugeridas por producto y sucursal.
+
+## Evidencia en Inspector
+
+[Medicina](../capturas-inspector/medicina.md) · [Soporte](../capturas-inspector/soporte.md) · [Marketing y Base de datos, PR #175](https://github.com/DavidBarrios45/IA1-Proyecto2_GRUPO7_VACDIC2026/blob/9f70137da2ca2d4b60c8e80d9ed88fa12dfc6312b04bad8ed85bb588fd0f4444/docs/capturas-inspector/marketing-base-datos.md) · [Citas](../capturas-inspector/citas.md)
