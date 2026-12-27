@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -13,11 +14,11 @@ RAIZ = Path(__file__).resolve().parents[2]
 if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))  # streamlit solo agrega la carpeta del script
 
-from robotin.app import paneles, vistas  # noqa: E402
+from robotin.app import paneles, recordar, vistas  # noqa: E402
 from robotin.app.agente import Turno, crear_agente, preguntar, resolver  # noqa: E402
 from robotin.app.bitacora import registrar  # noqa: E402
 from robotin.app.configuracion import ErrorConfiguracion, cargar  # noqa: E402
-from robotin.app.cuentas import ErrorCuentas, autenticar, dsn_desde_entorno  # noqa: E402
+from robotin.app.cuentas import ErrorCuentas, autenticar_con_version, dsn_desde_entorno  # noqa: E402
 from robotin.app.mcp_cliente import Tarjeta, descubrir  # noqa: E402
 from robotin.app.modelo import crear_modelos  # noqa: E402
 from robotin.app.tokens import Sesion  # noqa: E402
@@ -28,24 +29,48 @@ def pantalla_login() -> None:
         st.subheader("Iniciar sesión")
         usuario = st.text_input("Usuario")
         contrasena = st.text_input("Contraseña", type="password")
+        mantener = st.checkbox(
+            "Mantener sesión iniciada durante 7 días",
+            value=True,
+            help="Desmarca esta opción en equipos compartidos. Requiere HTTPS o localhost.",
+        )
         enviar = st.form_submit_button("Ingresar", type="primary", width="stretch")
     if not enviar:
         return
     try:
-        cuenta = autenticar(dsn_desde_entorno(), usuario.strip(), contrasena)
-        if cuenta is None:
+        datos = autenticar_con_version(dsn_desde_entorno(), usuario.strip(), contrasena)
+        if not datos:
             st.error("Usuario o contraseña incorrectos.")
             return
+        cuenta, version = datos
         sesion = Sesion.desde_entorno(cuenta)
         sesion.token()
     except (ErrorCuentas, ValueError) as error:
         st.error(str(error))
         return
+    if mantener:
+        try:
+            valor = recordar.crear(cuenta, version)
+            st.session_state["permiso"] = recordar.huella(valor)
+            st.session_state["cookie"] = valor
+        except (OSError, sqlite3.Error):
+            st.session_state["aviso_sesion"] = (
+                "No se pudo guardar la sesión en este equipo."
+            )
     st.session_state["sesion"] = sesion
     st.rerun()
 
 
 def salir(sesion: Sesion) -> None:
+    clave = st.session_state.pop("permiso", None)
+    if clave:
+        try:
+            recordar.revocar(clave)
+        except (OSError, sqlite3.Error):
+            st.session_state["aviso_sesion"] = (
+                "No se pudo revocar el acceso en el servidor."
+            )
+        st.session_state["cookie"] = ""
     sesion.cerrar()
     for clave in (
         "sesion",
@@ -209,10 +234,45 @@ def aviso() -> None:
     )
 
 
+def restaurar() -> None:
+    # st.context.cookies corresponde al inicio de la conexión, incluso después de salir.
+    if not st.session_state.get("cookie_leida"):
+        st.session_state["cookie_leida"] = True
+        valor = st.context.cookies.get(recordar.COOKIE)
+        if valor and "sesion" not in st.session_state:
+            cuenta = recordar.recuperar(valor)
+            if cuenta:
+                st.session_state["sesion"] = Sesion.desde_entorno(cuenta)
+                st.session_state["permiso"] = recordar.huella(valor)
+            else:
+                st.session_state["cookie"] = ""
+    elif "permiso" in st.session_state and not recordar.vigente(
+        st.session_state["permiso"]
+    ):
+        salir(st.session_state["sesion"])
+
+
 def main() -> None:
     load_dotenv(RAIZ / ".env", override=False)
     st.set_page_config(page_title="Robotín")
     st.html(Path(__file__).with_name("robotin.css"))
+    try:
+        restaurar()
+    except (ErrorCuentas, ValueError, OSError, sqlite3.Error):
+        if "sesion" in st.session_state:
+            salir(st.session_state["sesion"])
+        st.warning("No se pudo validar el acceso guardado. Inicia sesión de nuevo.")
+    if "cookie" in st.session_state:
+        # Solo se inserta el valor hexadecimal generado aquí o la cadena vacía.
+        valor = st.session_state.pop("cookie")
+        edad = recordar.DURACION if valor else 0
+        st.html(
+            f'<script>document.cookie="{recordar.COOKIE}={valor}; Path=/; '
+            f'Max-Age={edad}; Secure; SameSite=Strict";</script>',
+            unsafe_allow_javascript=True,
+        )
+    if "aviso_sesion" in st.session_state:
+        st.warning(st.session_state.pop("aviso_sesion"))
     sesion = st.session_state.get("sesion")
     if sesion is None:
         with st.container(key="acceso"):

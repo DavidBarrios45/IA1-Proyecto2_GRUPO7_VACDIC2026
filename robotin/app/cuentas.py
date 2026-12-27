@@ -1,5 +1,6 @@
 """Inicio de sesión contra usuario_app con el usuario de BD robotin_auth."""
 
+import hashlib
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -48,19 +49,39 @@ def _coincide(contrasena: str, hash_guardado: bytes) -> bool:
         return False
 
 
-def autenticar(dsn: str, usuario: str, contrasena: str) -> Usuario | None:
-    """Devuelve la cuenta si las credenciales son correctas; si no, None."""
+def _fila(dsn: str, usuario: str) -> tuple | None:
     try:
         with psycopg.connect(dsn, connect_timeout=5) as conexion:
             conexion.read_only = True
-            fila = conexion.execute(
+            return conexion.execute(
                 """SELECT usuario_id, usuario, rol, cliente_id, sucursal_id, hash_contrasena
                    FROM farmacia.usuario_app WHERE usuario = %s""",
                 (usuario,),
             ).fetchone()
     except psycopg.Error:
         raise ErrorCuentas("No se pudo conectar con la base de cuentas.") from None
+
+
+def autenticar_con_version(
+    dsn: str, usuario: str, contrasena: str
+) -> tuple[Usuario, str] | None:
+    """Solo para el servidor. La versión vincula el permiso de recordar a esta cuenta."""
+    fila = _fila(dsn, usuario)
     hash_guardado = fila[5].encode() if fila else HASH_SEÑUELO
-    if not _coincide(contrasena, hash_guardado) or fila is None:
+    if not _coincide(contrasena, hash_guardado):
         return None
-    return Usuario(*fila[:5])
+    if fila is None:
+        return None
+    return Usuario(*fila[:5]), hashlib.sha256(hash_guardado).hexdigest()
+
+
+def autenticar(dsn: str, usuario: str, contrasena: str) -> Usuario | None:
+    datos = autenticar_con_version(dsn, usuario, contrasena)
+    return datos[0] if datos else None
+
+
+def version_actual(dsn: str, usuario: str) -> tuple[Usuario, str] | None:
+    fila = _fila(dsn, usuario)
+    if not fila:
+        return None
+    return Usuario(*fila[:5]), hashlib.sha256(fila[5].encode()).hexdigest()
