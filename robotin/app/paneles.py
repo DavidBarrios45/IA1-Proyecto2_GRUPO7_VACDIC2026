@@ -7,6 +7,7 @@ from time import perf_counter
 
 import streamlit as st
 
+from . import vistas
 from .agente import Accion
 from .configuracion import Servidor
 from .mcp_cliente import PARAMETRO, Tarjeta, completar, leer_recurso, obtener_prompt
@@ -14,43 +15,45 @@ from .tokens import Sesion
 from .trazas import Traza, anotar
 
 LOGGER = logging.getLogger(__name__)
-MAXIMO_VISIBLE = 4000  # caracteres que se muestran o adjuntan de una respuesta
-ETIQUETAS = {
-    "ok": ":green-badge[:material/check_circle: Completada]",
-    "error": ":red-badge[:material/error: Error]",
-    "cancelada": ":orange-badge[:material/block: Cancelada]",
-}
+MAXIMO_ADJUNTO = 4000
+
+
+def _quitar(uri: str) -> None:
+    st.session_state["adjuntos"].pop(uri, None)
 
 
 def recursos_adjuntos(recursos: dict[str, str], *, pendientes: bool = False) -> None:
-    """Muestra el texto exacto adjunto, sin interpretar HTML ni Markdown del servidor."""
     if not recursos:
         return
     etiqueta = "Para el próximo mensaje" if pendientes else "Adjuntos"
-    clase = "rb-recurso rb-pendiente" if pendientes else "rb-recurso"
-    elementos = "".join(
-        f'<div class="{clase}">'
-        f'<details><summary>{escape(uri)}</summary></details>'
-        f'<div class="rb-vista" tabindex="0">{escape(texto)}</div></div>'
-        for uri, texto in recursos.items()
-    )
-    st.html(
-        f'<div class="rb-adjuntos"><div class="rb-etiqueta">{etiqueta} · {len(recursos)}</div>'
-        f'{elementos}</div>'
-    )
+    with st.container(key="pendientes" if pendientes else None, gap="xxsmall"):
+        st.html(f'<div class="rb-label">{etiqueta} · {len(recursos)}</div>')
+        for uri, texto in recursos.items():
+            with st.container(horizontal=True, wrap=False, gap="xsmall"):
+                st.html(
+                    f'<details class="rb-file"><summary>{escape(uri)}</summary>'
+                    f"{vistas.visor(texto)}</details>",
+                    width="stretch",
+                )
+                if pendientes:
+                    st.button(
+                        "Quitar",
+                        key=f"quitar_{uri}",
+                        help=f"Quitar {uri}",
+                        on_click=_quitar,
+                        args=(uri,),
+                    )
 
 
 def trazas(lista: list[Traza]) -> None:
     if not lista:
         return
     with st.expander(f"Trazas ({len(lista)})"):
-        for traza in lista:
-            st.markdown(
-                f"{ETIQUETAS[traza.estado]} **{traza.tarjeta}** · {traza.tipo} "
-                f"`{traza.nombre}` · {traza.segundos:.2f} s"
-            )
-            st.json(traza.argumentos, expanded=False)
-            st.code(traza.respuesta[:MAXIMO_VISIBLE] or "(sin contenido)", language=None)
+        st.html(
+            '<div class="rb-view">'
+            + "".join(vistas.detalle(traza, i) for i, traza in enumerate(lista, 1))
+            + "</div>"
+        )
 
 
 def confirmacion(acciones: list[Accion]) -> bool | None:
@@ -61,11 +64,9 @@ def confirmacion(acciones: list[Accion]) -> bool | None:
     )
     for accion in acciones:
         st.markdown(f"**{accion.tarjeta}** · `{accion.nombre}`")
-        st.json(accion.argumentos)
+        st.html(vistas.campos(accion.argumentos))
     si, no = st.columns(2)
-    if si.button(
-        "Confirmar", type="primary", key="confirmar", icon=":material/check:"
-    ):
+    if si.button("Confirmar", type="primary", key="confirmar", icon=":material/check:"):
         return True
     if no.button("Cancelar", key="cancelar", icon=":material/close:"):
         return False
@@ -83,7 +84,12 @@ def _usar(sesion: Sesion, traza: dict, pedir):
         anotar(
             usadas,
             sesion.usuario,
-            Traza(**traza, respuesta=type(error).__name__, estado="error"),
+            Traza(
+                **traza,
+                respuesta=type(error).__name__,
+                estado="error",
+                segundos=perf_counter() - inicio,
+            ),
         )
         st.error("No se pudo completar. Revisa los datos o el estado de la tarjeta.")
         return None
@@ -98,6 +104,10 @@ def _usar(sesion: Sesion, traza: dict, pedir):
         Traza(**traza, respuesta=texto, segundos=perf_counter() - inicio),
     )
     return resultado
+
+
+def _cerrar_vista() -> None:
+    st.session_state.pop("abierto", None)
 
 
 def recursos(
@@ -116,14 +126,16 @@ def recursos(
         if not opciones:
             st.caption("No hay recursos disponibles.")
             return
-        eleccion = st.selectbox("Recurso", list(opciones), key="recurso")
+        eleccion = st.selectbox(
+            "Recurso", list(opciones), key="recurso", on_change=_cerrar_vista
+        )
         tarjeta, uri = opciones[eleccion]
-        with st.form("form_recurso"):
+        with st.form("form_recurso", border=False):
             valores = {
                 nombre: st.text_input(nombre, key=f"recurso_{eleccion}_{nombre}")
                 for nombre in PARAMETRO.findall(uri)
             }
-            abrir = st.form_submit_button("Abrir")
+            abrir = st.form_submit_button("Abrir", width="stretch")
         if abrir:
             st.session_state.pop("abierto", None)
             if not all(v.strip() for v in valores.values()):
@@ -145,11 +157,21 @@ def recursos(
         abierto = st.session_state.get("abierto")
         if abierto:
             nombre, final, texto = abierto
-            st.caption(f"{nombre} · {final}")
-            st.code(texto[:MAXIMO_VISIBLE], language=None)
-            if st.button("Adjuntar a la conversación", key="adjuntar"):
+            st.html(
+                f'<div class="rb-view"><strong>{escape(nombre)}</strong>'
+                f"<small>{escape(final)}</small>{vistas.visor(texto)}</div>"
+            )
+            if len(texto) > MAXIMO_ADJUNTO:
+                st.caption(f"Se adjuntarán los primeros {MAXIMO_ADJUNTO} caracteres.")
+            if st.button(
+                "Adjuntar a la conversación",
+                key="adjuntar",
+                type="primary",
+                width="stretch",
+                disabled="turno" in st.session_state,
+            ):
                 adjuntos = st.session_state.setdefault("adjuntos", {})
-                adjuntos[final] = texto[:MAXIMO_VISIBLE]
+                adjuntos[final] = texto[:MAXIMO_ADJUNTO]
                 st.session_state.pop("abierto")
                 st.rerun()
 
@@ -174,7 +196,7 @@ def prompts(
         tarjeta, prompt = opciones[eleccion]
         if prompt.description:
             st.caption(prompt.description)
-        with st.form("form_prompt"):
+        with st.form("form_prompt", border=False):
             valores = {
                 a.name: st.text_input(
                     f"{a.name}{' *' if a.required else ''}",
@@ -182,7 +204,7 @@ def prompts(
                 )
                 for a in prompt.arguments or []
             }
-            enviar = st.form_submit_button("Usar", disabled=ocupado)
+            enviar = st.form_submit_button("Usar", disabled=ocupado, width="stretch")
         if not enviar:
             return None
         faltan = [
