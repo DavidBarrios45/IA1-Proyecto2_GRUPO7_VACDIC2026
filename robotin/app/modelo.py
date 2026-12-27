@@ -14,6 +14,7 @@ CLAVES = {
     "groq": "GROQ_API_KEY",
     "gemini": "GEMINI_API_KEY",
     "openrouter": "OPENROUTER_API_KEY",
+    "cloudflare": "CF_API_TOKEN",
 }
 
 
@@ -31,7 +32,7 @@ def _crear(proveedor: str, nombre: str, entorno: Mapping[str, str]) -> BaseChatM
             temperature=0,
         )
     if proveedor not in CLAVES:
-        raise ValueError("LLM_PROVEEDOR debe ser ollama, groq, gemini u openrouter.")
+        raise ValueError("LLM_PROVEEDOR debe ser ollama, groq, gemini, openrouter o cloudflare.")
     clave = entorno.get(CLAVES[proveedor], "")
     if not clave:
         raise ValueError(f"Falta configurar {CLAVES[proveedor]}.")
@@ -44,6 +45,21 @@ def _crear(proveedor: str, nombre: str, entorno: Mapping[str, str]) -> BaseChatM
         return ChatOpenAI(
             model=nombre,
             base_url="https://openrouter.ai/api/v1",
+            api_key=clave,
+            temperature=0,
+            timeout=60,
+            max_retries=1,
+        )
+    if proveedor == "cloudflare":
+        # Workers AI expone una API compatible con OpenAI por cuenta.
+        cuenta = entorno.get("CF_ACCOUNT_ID", "")
+        if not cuenta:
+            raise ValueError("Falta configurar CF_ACCOUNT_ID.")
+        from langchain_openai import ChatOpenAI
+
+        return ChatOpenAI(
+            model=nombre,
+            base_url=f"https://api.cloudflare.com/client/v4/accounts/{cuenta}/ai/v1",
             api_key=clave,
             temperature=0,
             timeout=60,
