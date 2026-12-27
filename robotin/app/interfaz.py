@@ -69,7 +69,7 @@ def ejecutar_turno(
     except ValueError as error:
         registrar(sesion.usuario, "error", error=str(error))
         st.session_state.pop("turno", None)
-        st.session_state["chat"].append(("assistant", str(error), turno.trazas))
+        st.session_state["chat"].append(("assistant", str(error), turno.trazas, {}))
         return
     agente = crear_agente(principal, sesion.usuario, tarjetas, turno, respaldo)
     with st.spinner("Robotín está pensando..."):
@@ -83,7 +83,7 @@ def ejecutar_turno(
         return
     st.session_state.pop("turno", None)
     st.session_state["historial"] = turno.historial
-    st.session_state["chat"].append(("assistant", turno.respuesta, turno.trazas))
+    st.session_state["chat"].append(("assistant", turno.respuesta, turno.trazas, {}))
 
 
 def chat(
@@ -92,24 +92,25 @@ def chat(
     conversacion = st.session_state.setdefault("chat", [])
     adjuntos = st.session_state.setdefault("adjuntos", {})
     turno = st.session_state.get("turno")
-    if adjuntos:
-        st.caption(
-            f":material/attach_file: Se adjuntará en el próximo mensaje: {', '.join(adjuntos)}"
-        )
+    st.html(Path(__file__).with_name("adjuntos.css"))
+    if adjuntos and not turno:
+        with st.bottom:
+            paneles.recursos_adjuntos(adjuntos, pendientes=True)
     pregunta = st.chat_input("Escribe tu pregunta", disabled=turno is not None)
-    for autor, texto, usadas in conversacion:
+    for autor, texto, usadas, recursos in conversacion:
         with st.chat_message(autor):
             st.write(texto)
+            paneles.recursos_adjuntos(recursos)
             paneles.trazas(usadas)
     if turno is None and (pregunta or prompt):
         titulo, mensajes = prompt or (pregunta, [HumanMessage(pregunta)])
-        if adjuntos:
-            titulo = f"{titulo}\n\n:material/attach_file: {', '.join(adjuntos)}"
         turno = Turno(
             st.session_state.get("historial", []), con_adjuntos(mensajes, adjuntos)
         )
-        conversacion.append(("user", titulo, []))
-        st.chat_message("user").write(titulo)
+        conversacion.append(("user", titulo, [], adjuntos))
+        with st.chat_message("user"):
+            st.write(titulo)
+            paneles.recursos_adjuntos(adjuntos)
         st.session_state["adjuntos"] = {}
         ejecutar_turno(sesion, tarjetas, turno)
         st.rerun()

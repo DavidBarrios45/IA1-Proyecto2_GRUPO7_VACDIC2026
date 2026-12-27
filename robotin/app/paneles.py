@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from html import escape
 from time import perf_counter
 
 import streamlit as st
@@ -19,6 +20,24 @@ ETIQUETAS = {
     "error": ":red-badge[:material/error: Error]",
     "cancelada": ":orange-badge[:material/block: Cancelada]",
 }
+
+
+def recursos_adjuntos(recursos: dict[str, str], *, pendientes: bool = False) -> None:
+    """Muestra el texto exacto adjunto, sin interpretar HTML ni Markdown del servidor."""
+    if not recursos:
+        return
+    etiqueta = "Para el próximo mensaje" if pendientes else "Adjuntos"
+    clase = "rb-recurso rb-pendiente" if pendientes else "rb-recurso"
+    elementos = "".join(
+        f'<div class="{clase}">'
+        f'<details><summary>{escape(uri)}</summary></details>'
+        f'<div class="rb-vista" tabindex="0">{escape(texto)}</div></div>'
+        for uri, texto in recursos.items()
+    )
+    st.html(
+        f'<div class="rb-adjuntos"><div class="rb-etiqueta">{etiqueta} · {len(recursos)}</div>'
+        f'{elementos}</div>'
+    )
 
 
 def trazas(lista: list[Traza]) -> None:
