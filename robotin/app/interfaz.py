@@ -128,11 +128,11 @@ def sugerencias(tarjetas: list[Tarjeta]) -> None:
         "mis_citas": "¿Qué citas tengo programadas?",
         "listar_vistas": "¿Qué datos puedo consultar?",
     }
-    with st.container(
-        key="sugerencias", horizontal=True, horizontal_alignment="center"
-    ):
+    with st.container(key="sugerencias", gap=None):
         for nombre, texto in ejemplos.items():
-            if nombre in disponibles and st.button(texto):
+            if nombre in disponibles and st.button(
+                texto, key=f"ejemplo_{nombre}", width="stretch"
+            ):
                 st.session_state["pregunta"] = texto
 
 
@@ -239,7 +239,7 @@ def restaurar() -> None:
     if not st.session_state.get("cookie_leida"):
         st.session_state["cookie_leida"] = True
         valor = st.context.cookies.get(recordar.COOKIE)
-        if valor and "sesion" not in st.session_state:
+        if isinstance(valor, str) and valor and "sesion" not in st.session_state:
             cuenta = recordar.recuperar(valor)
             if cuenta:
                 st.session_state["sesion"] = Sesion.desde_entorno(cuenta)
