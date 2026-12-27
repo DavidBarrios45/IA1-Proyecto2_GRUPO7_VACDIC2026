@@ -61,6 +61,13 @@ SIN_VERIFICAR = (
     "No pude verificar las existencias de todos los medicamentos recomendados. "
     "Pregúntame por cada uno indicando la sucursal."
 )
+SIN_PRODUCTO = (
+    "No encontré en el catálogo un producto que coincida con esa búsqueda. Pregúntame "
+    "por su nombre o su categoría. El catálogo no indica para qué sirve cada producto: "
+    "para eso consulta a un farmacéutico."
+)
+BUSQUEDAS = {"buscar_producto", "consultar_precio"}
+NO_ENCONTRADO = re.compile(r'"encontrado"\s*:\s*false')
 # Palabras con las que una respuesta afirma algo sobre el inventario.
 INVENTARIO = re.compile(r"existencia|disponib|unidades|\bstock\b", re.IGNORECASE)
 # Importes en quetzales escritos en una respuesta.
@@ -322,6 +329,17 @@ def _sin_revisar(trazas: list[Traza], respuesta: str) -> list[str]:
     ]
 
 
+def _catalogo_sin_coincidencias(trazas: list[Traza], mensajes: list[BaseMessage]) -> bool:
+    """La pregunta solo se buscó en el catálogo y nada coincidió: lo que el modelo
+    agregue (otros productos, para qué sirven) no sale de ningún dato."""
+    if any(m.text.startswith(ADJUNTO) for m in mensajes):
+        return False
+    return bool(trazas) and all(
+        t.nombre in BUSQUEDAS and t.estado == "ok" and NO_ENCONTRADO.search(t.respuesta)
+        for t in trazas
+    )
+
+
 def _importes_sin_respaldo(respuesta: str, mensajes: list[BaseMessage]) -> list[str]:
     """Importes de la respuesta que no salen de una tool ni de un recurso
     adjunto. Lo que escriba el usuario no respalda un precio."""
@@ -531,6 +549,9 @@ async def _avanzar(
     elif _sin_revisar(turno.trazas, turno.respuesta):
         LOGGER.warning("Se descartó una respuesta con existencias sin consultar")
         turno.respuesta = _aviso_de_fallo(turno, tarjetas) or SIN_VERIFICAR
+        turno.historial = [*turno.historial[:-1], AIMessage(turno.respuesta)]
+    elif _catalogo_sin_coincidencias(turno.trazas, turno.mensajes):
+        turno.respuesta = SIN_PRODUCTO
         turno.historial = [*turno.historial[:-1], AIMessage(turno.respuesta)]
     elif _importes_sin_respaldo(turno.respuesta, turno.historial):
         LOGGER.warning("Se descartó una respuesta con un precio sin respaldo")
