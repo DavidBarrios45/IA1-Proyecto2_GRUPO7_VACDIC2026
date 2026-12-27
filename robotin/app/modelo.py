@@ -63,7 +63,7 @@ def _crear(proveedor: str, nombre: str, entorno: Mapping[str, str]) -> BaseChatM
             api_key=clave,
             temperature=0,
             timeout=60,
-            max_retries=1,
+            max_retries=2,
         )
     if proveedor == "groq":
         from langchain_groq import ChatGroq

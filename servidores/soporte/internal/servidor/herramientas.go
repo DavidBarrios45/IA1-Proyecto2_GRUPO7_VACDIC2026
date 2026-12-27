@@ -89,7 +89,7 @@ func registrarHerramientas(s *mcp.Server, motor Motor) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "consultar_politica",
 		Title:       "Consultar política",
-		Description: "Responde preguntas sobre las políticas de la farmacia (devoluciones, horarios, pagos, recetas, entregas, lealtad) citando el documento y la sección. Si no hay información suficiente, lo dice.",
+		Description: "Responde preguntas sobre las políticas de la farmacia (devoluciones, horarios de atención, formas y medios de pago como si aceptan tarjeta o cuotas, recetas, entregas, lealtad) citando el documento y la sección. Para preguntas puntuales (p. ej. «¿aceptan tarjeta?»), consulta por el tema general (p. ej. «formas de pago tarjeta»). Si no hay información suficiente, lo dice.",
 		Annotations: soloLectura,
 	}, consultarPolitica(motor))
 

@@ -129,8 +129,31 @@ def test_fechas_con_siglo_formatos_e_imposibles(tablas):
 
 def test_atipicos_invalidos_y_validos_y_precio_reconstruido(tablas):
     tablas["producto"].loc[0, "precio_venta"] = 0
-    for venta, cantidad, descuento in ((314, 350, 0), (315, -1, 0), (316, 1, 110)):
-        agregar(tablas, "venta", venta_id=venta)
+    for venta in range(301, 310):
+        agregar(
+            tablas,
+            "venta",
+            venta_id=venta,
+            total=36.0,
+            fecha=f"2028-05-{venta - 300:02d} 12:45:00",
+        )
+        agregar(
+            tablas,
+            "detalle_venta",
+            detalle_id=venta + 300,
+            venta_id=venta,
+            cantidad=1 if venta % 2 else 2,
+            descuento=0,
+            precio_unitario=36,
+        )
+    for venta, cantidad, descuento, precio, total in (
+        (314, 350, 0, 36, 12600.0),  # venta mayorista consistente: se conserva
+        (315, -1, 0, 36, 32.4),  # cantidad negativa: se excluye
+        (316, 1, 110, 36, 32.4),  # descuento > 100: se excluye
+        (317, 1, 0, 0, 32.4),  # precio unitario 0: se excluye
+        (318, 500, 0, 36, 36.0),  # cantidad atípica incompatible con total: se excluye
+    ):
+        agregar(tablas, "venta", venta_id=venta, total=total)
         agregar(
             tablas,
             "detalle_venta",
@@ -138,12 +161,15 @@ def test_atipicos_invalidos_y_validos_y_precio_reconstruido(tablas):
             venta_id=venta,
             cantidad=cantidad,
             descuento=descuento,
+            precio_unitario=precio,
         )
     limpio, reporte = limpiar_tablas(tablas)
-    assert limpio["detalle_venta"]["cantidad"].tolist() == [1, 350]
+    assert 350 in limpio["detalle_venta"]["cantidad"].tolist()
+    assert 500 not in limpio["detalle_venta"]["cantidad"].tolist()
     assert limpio["producto"]["precio_venta"].tolist() == [36]
     assert reporte["cambios"]["producto"]["precios_reconstruidos"] == 1
-    assert len(reporte["descartes"]["detalle_venta"]) == 2
+    assert reporte["cambios"]["detalle_venta"]["atipico_inconsistente_con_total"] == 1
+    assert len(reporte["descartes"]["detalle_venta"]) == 4
 
 
 def test_aliases_sin_mezclar_distintas_presentaciones(tablas):

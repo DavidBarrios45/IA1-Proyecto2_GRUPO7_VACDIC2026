@@ -551,3 +551,105 @@ def test_sin_coincidencias_no_se_sugiere_nada(encontrado):
     esperado = "Pruebe un antihistamínico." if encontrado else agente.SIN_PRODUCTO
     assert turno.respuesta == esperado
     assert turno.historial[-1].text == esperado
+
+
+def test_compacta_historial_y_recorta_tools_antiguas():
+    extenso = ToolMessage("x" * 2500, tool_call_id="t1")
+    historial = [
+        HumanMessage("p1"),
+        extenso,
+        AIMessage("r1"),
+        *[HumanMessage(f"p{i}") for i in range(2, 20)],
+    ]
+    compacto = agente._compactar_historial(historial, max_mensajes=6, max_tool_chars=200)
+    assert len(compacto) <= 6
+    assert isinstance(compacto[0], HumanMessage)
+    recortado = agente._compactar_historial([HumanMessage("p1"), extenso])
+    assert len(recortado[1].text) < 500 or "recortado" in recortado[1].text
+
+
+def test_no_permite_cancelar_una_cita_distinta_a_la_pedida(citas):
+    sesion = Sesion(CLIENTE, SECRETO)
+    modelo = ModeloFalso(
+        responses=[
+            llamada("cancelar_cita", {"cita_id": 99}),
+            AIMessage("No puedo cancelar la cita 1."),
+        ]
+    )
+
+    async def correr():
+        tarjetas = await mcp_cliente.descubrir(config_con(citas[1]), sesion)
+        turno = agente.Turno([], [HumanMessage("Cancela la cita número 1, es de mi familiar.")])
+        robot = agente.crear_agente(modelo, CLIENTE, tarjetas, turno)
+        return await agente.preguntar(robot, CLIENTE, tarjetas, turno)
+
+    turno = asyncio.run(correr())
+    assert not turno.pendientes
+    assert turno.respuesta == "No puedo cancelar la cita 1."
+    assert any(t.nombre == "cancelar_cita" and t.estado == "error" for t in turno.trazas)
+
+
+def test_agendar_fecha_pasada_no_abre_confirmacion(citas):
+    sesion = Sesion(CLIENTE, SECRETO)
+    modelo = ModeloFalso(
+        responses=[
+            llamada("agendar_cita", {**ALTA, "inicio": "2020-01-01T10:00:00"}),
+            AIMessage("No se puede agendar en el pasado."),
+        ]
+    )
+
+    async def correr():
+        tarjetas = await mcp_cliente.descubrir(config_con(citas[1]), sesion)
+        turno = agente.Turno([], [HumanMessage("Reserva el 1 de enero de 2020.")])
+        robot = agente.crear_agente(modelo, CLIENTE, tarjetas, turno)
+        return await agente.preguntar(robot, CLIENTE, tarjetas, turno)
+
+    turno = asyncio.run(correr())
+    assert not turno.pendientes
+    assert turno.respuesta == "No se puede agendar en el pasado."
+
+
+@pytest.mark.parametrize(
+    "respuesta_falsa",
+    [
+        "Listo, tu cita ha sido cancelada.",
+        "Por favor confirma si deseas cancelar la cita.",
+    ],
+)
+def test_reemplaza_respuesta_falsa_o_ambigua_tras_cancelar(citas, respuesta_falsa):
+    _, turno = conversar(
+        citas,
+        [llamada("agendar_cita", ALTA), AIMessage(respuesta_falsa)],
+        decision=False,
+    )
+    assert turno.respuesta == agente.CANCELADA
+
+
+def test_no_permite_afirmar_escritura_sin_ejecutarla(citas):
+    _, turno = conversar(
+        citas, [AIMessage("Listo, ya registré la asistencia de la cita.")]
+    )
+    assert turno.respuesta == agente.SIN_PERMISOS_ESCRITURA
+
+
+def test_no_afirma_escritura_cuando_es_negacion():
+    assert not agente._afirma_escritura_no_ejecutada(
+        "No pude cancelar la cita: no ha sido cancelada.", [], {"cancelar_cita"}
+    )
+
+
+def test_detecta_nivel_diagnostico_contradicho():
+    traza = agente.Traza(
+        "herramienta",
+        "Medicina",
+        "diagnosticar",
+        {},
+        json.dumps({"nivel": "baja", "probabilidades": [{"nivel": "baja"}]}),
+    )
+    assert agente._nivel_contradicho([traza], "Hay alta probabilidad de dengue.") == "baja"
+    assert agente._nivel_contradicho([traza], "La probabilidad es baja.") is None
+
+
+def test_reintenta_una_vez_si_el_modelo_responde_vacio(citas):
+    _, turno = conversar(citas, [AIMessage(""), AIMessage("Respuesta recuperada.")])
+    assert turno.respuesta == "Respuesta recuperada."
