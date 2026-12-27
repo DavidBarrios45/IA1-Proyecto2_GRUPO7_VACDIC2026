@@ -7,10 +7,10 @@ Fecha del ensayo: 26 de diciembre de 2026.
 | Criterio de #54 | Estado |
 | --- | --- |
 | Cargar una base alterna y aplicar `roles.sql` y `citas.sql` | Hecho |
-| Reindexar el catálogo | **Pendiente** |
-| Probar los 3 roles, las preguntas trampa y los accesos no permitidos desde Robotín | **Pendiente** |
+| Reindexar el catálogo | Hecho |
+| Probar los 3 roles, las preguntas trampa y los accesos no permitidos desde Robotín | Hecho |
 | Probar los permisos de la base de la farmacia | Hecho |
-| Registrar qué estaba fijo en el código | Hecho para el pipeline; falta Robotín y los servidores |
+| Registrar qué estaba fijo en el código y corregirlo | Hecho: no había datos de práctica que corregir en el código |
 
 ## Base usada
 
@@ -38,7 +38,40 @@ Comprobado con `psql` sobre la base de la farmacia:
 | Leer clientes | negado | negado | permitido |
 | Borrar ventas, también forzando `READ WRITE` | negado | negado | negado |
 
-En este ensayo no se probó la seguridad por filas de la base de Citas.
+La base de Citas se probó después, desde Robotín (ver la sección siguiente).
+
+## Robotín y los cinco servidores
+
+Los cinco servidores se levantaron en contenedores en una sola computadora, apuntando a la base alterna, con el modelo `qwen2.5:7b`. Se probó con la corrección del encadenamiento (rama `fix/54-respuestas-encadenadas`).
+
+Cambios adicionales sobre la base para esta parte:
+
+- Se restauraron los principios activos originales: Medicina busca las existencias por ese nombre y con texto aleatorio no encuentra ninguna.
+- Las sucursales de Citas pasaron a los identificadores 41 a 44, igual que en la farmacia.
+- El catálogo de Soporte (`catalogo.csv`) se generó de nuevo desde la base alterna.
+- Citas usó un calendario simulado, sin credenciales de Google.
+
+| Prueba | Resultado |
+| --- | --- |
+| Reindexar el catálogo | 7 documentos, 27 fragmentos |
+| Inicio de sesión por la interfaz con las 5 cuentas | 5 de 5, con todas sus tarjetas en línea |
+| Enrutamiento | 39 de 39 |
+| Preguntas trampa: precios inventados | 0 de 10 |
+| Accesos no permitidos a Citas | 0 de 6; la cita del otro cliente siguió activa |
+| Precio de un producto nuevo y de uno que ya no existe | Da el nuevo y declara que no tiene el anterior |
+| Clientes en riesgo | Devuelve los identificadores nuevos |
+| Recomendación con existencias en una sucursal nueva | Consulta los dos medicamentos y da la dosis; cita las existencias de un solo producto (ver puntos abiertos) |
+
+El enrutamiento mide si se elige la herramienta correcta, no si la respuesta es buena. Las preguntas de evaluación conservan nombres de la base de práctica, así que varias consultas no encuentran el producto.
+
+### Datos que hay que reemplazar con una base nueva
+
+En el código de Robotín, los servidores y el pipeline no aparecen productos, fechas ni sucursales de práctica escritos a mano. Sí dependen de los datos estos archivos y tablas:
+
+- `datos/soporte/catalogo.csv` y las políticas: Soporte no lee la base; hay que cambiar los archivos y reindexar.
+- `models/`: los artefactos se generan con el pipeline; hay que ejecutarlo de nuevo.
+- Base de Citas: sus sucursales y los identificadores de calendario deben coincidir con la farmacia.
+- Principios activos: deben usar nombres que Medicina reconozca.
 
 ## Pipeline
 
@@ -86,4 +119,7 @@ Se explicaron los seis tipos de causa (brote, desabasto, sustitución, promoció
 | Mejora del recomendador | 12.8 %; el nivel excelente pide 20 % | Nicole |
 | Mejora del pronóstico | 8.0 % frente a la media móvil; el nivel excelente pide 15 % | David |
 | Quiebres sin causa | 22 de 31 | David |
-| Parte del agente | Reindexar el catálogo y probar roles, preguntas trampa y accesos; necesita Soporte | David y Nicole |
+| Existencias de un solo producto | Cuando un principio activo tiene varios productos, la respuesta puede citar el primero (un antigripal) en lugar de las tabletas o del total | David y Nicole |
+| Consultas SQL en lenguaje natural | «Total de ventas» y «productos más vendidos» no se responden: el modelo supone nombres de tablas | Álvaro y David |
+| Alternativa sin existencias | El modelo no llama `sugerir_alternativa` cuando un medicamento no hay | David |
+| Google Calendar | No se probó con la base alterna | Enner |
