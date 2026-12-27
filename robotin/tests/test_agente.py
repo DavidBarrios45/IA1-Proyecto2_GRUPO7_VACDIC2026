@@ -511,3 +511,32 @@ def test_si_insiste_sin_consultar_la_respuesta_no_se_muestra():
         ]
     )
     assert turno.respuesta == agente.SIN_VERIFICAR
+
+
+def catalogo_simulado(encontrado):
+    """Soporte con una búsqueda que encuentra o no."""
+
+    @tool
+    def buscar_producto(consulta: str) -> str:
+        """Busca."""
+        return json.dumps({"encontrado": encontrado, "resultados": []})
+
+    tarjeta = mcp_cliente.Tarjeta("soporte", "Soporte")
+    tarjeta.tools = [buscar_producto]
+    tarjeta.originales = {"buscar_producto": "buscar_producto"}
+    return [tarjeta]
+
+
+@pytest.mark.parametrize("encontrado", [False, True], ids=["sin", "con"])
+def test_sin_coincidencias_no_se_sugiere_nada(encontrado):
+    tarjetas = catalogo_simulado(encontrado)
+    turno = agente.Turno([], [HumanMessage("¿Qué hay para la garganta?")])
+    respuestas = [
+        llamada("buscar_producto", {"consulta": "garganta"}),
+        AIMessage("Pruebe un antihistamínico."),
+    ]
+    robot = agente.crear_agente(ModeloFalso(responses=respuestas), CLIENTE, tarjetas, turno)
+    asyncio.run(agente.preguntar(robot, CLIENTE, tarjetas, turno))
+    esperado = "Pruebe un antihistamínico." if encontrado else agente.SIN_PRODUCTO
+    assert turno.respuesta == esperado
+    assert turno.historial[-1].text == esperado
