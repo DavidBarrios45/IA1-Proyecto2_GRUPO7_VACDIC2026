@@ -27,7 +27,7 @@ Pruebas, desde la raíz del repositorio: `pip install -r robotin/requirements.tx
 
 - **Confirmación:** antes de una tool listada en `requiere_confirmacion`, el agente se detiene (`HumanInTheLoopMiddleware` de LangGraph) y la pantalla muestra la tarjeta, la tool y los argumentos. Solo se ejecuta al pulsar **Confirmar**.
 - **Trazas:** cada respuesta muestra tarjeta, tool, argumentos, resultado y tiempo. Los recursos y prompts usados aparecen en las trazas de la barra lateral. Una tool caída o con error queda marcada y no tumba la respuesta.
-- **Recursos:** se abren desde la barra lateral (las plantillas piden sus parámetros) y se pueden adjuntar al siguiente mensaje.
+- **Recursos:** se abren desde la barra lateral (las plantillas piden sus parámetros) y se pueden adjuntar al siguiente mensaje. Cada adjunto se despliega con clic, toque o teclado. **Quitar** lo retira antes del envío. El límite es de 4000 caracteres por recurso. Las vistas de registros incluyen el JSON original.
 - **Prompts:** se eligen en la barra lateral; los mensajes que devuelve el servidor se envían al agente.
 - **Bitácora:** `logs/bitacora.log` (o `BITACORA_ARCHIVO`), una línea JSON por mensaje, respuesta, tool, recurso, prompt, confirmación y error, con fecha, hora y rol. No guarda contraseñas, tokens ni resultados correctos de las tools. Git ignora los `*.log`.
 
@@ -42,3 +42,9 @@ streamlit run robotin/app/interfaz.py
 ```
 
 `tests/test_login.py` solo corre si `ROBOTIN_TEST_DSN` apunta a una base descartable con los scripts `01` y `02` de la farmacia.
+
+### Recordar el acceso
+
+En un equipo personal, **Mantener sesión iniciada** permite volver durante siete días desde el mismo navegador y dirección. Desmárcalo en equipos compartidos. **Cerrar sesión** revoca el permiso. Al recuperar el acceso se vuelve a consultar el rol y se comprueba si cambió la contraseña. El chat y los adjuntos son temporales.
+
+Usa localhost o HTTPS. La cookie `__Host-robotin` contiene un identificador aleatorio con `Secure` y `SameSite=Strict`. Streamlit la escribe con JavaScript, por lo que carece de `HttpOnly`. Evita alojar aplicaciones no confiables en el mismo host. El servidor conserva la huella del identificador, la referencia a la cuenta, la versión de credenciales y el vencimiento en `sesiones.sqlite3` junto a la bitácora (volumen persistente en Docker). Protege ese directorio y excluye la base de sesiones al compartir registros. El JWT de MCP conserva su vigencia habitual y permanece en el servidor.

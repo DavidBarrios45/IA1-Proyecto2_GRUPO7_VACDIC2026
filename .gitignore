@@ -249,3 +249,4 @@ indice_vectorial/
 /analitica/reportes/*/
 /models/.pipeline.lock
 /models/.pipeline-*/
+/logs/sesiones.sqlite3*

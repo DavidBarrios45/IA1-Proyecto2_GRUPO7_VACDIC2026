@@ -66,7 +66,10 @@ def test_pide_confirmacion_antes_de_agendar(app, citas, monkeypatch, decision):
     assert not app.exception
     assert citas[0].altas == altas + (decision == "Confirmar")
     assert not app.warning and not app.chat_input[0].disabled
-    assert [m.markdown[0].value for m in app.chat_message] == ["Agenda una cita", "Listo."]
+    assert [m.markdown[0].value for m in app.chat_message] == [
+        "Agenda una cita",
+        "Listo.",
+    ]
     assert any(e.label == "Trazas (1)" for e in app.expander)
 
 
@@ -75,17 +78,21 @@ def test_abre_un_recurso_y_lo_adjunta(app, monkeypatch):
     app.run()
     app.selectbox(key="recurso").select("Citas · citas://servicios").run()
     boton(app, "Abrir").click().run()
-    assert any("Servicio de prueba" in c.value for c in app.code)
+    assert any("Servicio de prueba" in c.value for c in app.sidebar.html)
     boton(app, "Adjuntar a la conversación").click().run()
-    pendiente = next(h.value for h in app.html if "Para el próximo mensaje" in h.value)
+    pendiente = " ".join(h.value for h in app.html)
+    assert "Para el próximo mensaje" in pendiente
     assert "citas://servicios" in pendiente and "Servicio de prueba" in pendiente
     app.chat_input[0].set_value("Resume el adjunto").run()
     assert not app.exception
     enviado = app.session_state["historial"]
-    assert "Servicio de prueba" in enviado[0].text and enviado[1].text == "Resume el adjunto"
+    assert (
+        "Servicio de prueba" in enviado[0].text
+        and enviado[1].text == "Resume el adjunto"
+    )
     assert app.session_state["adjuntos"] == {}
     assert not any("Para el próximo mensaje" in h.value for h in app.html)
-    assert "Servicio de prueba" in app.chat_message[0].html[0].value
+    assert "Servicio de prueba" in " ".join(h.value for h in app.chat_message[0].html)
     assert app.chat_message[0].markdown[0].value == "Resume el adjunto"
 
 
@@ -95,7 +102,7 @@ def test_adjuntos_multiples_se_muestran_como_texto(app):
         "soporte://<b>": "<script>alert(1)</script> & datos",
     }
     app.run()
-    vista = next(h.value for h in app.html if "Para el próximo mensaje" in h.value)
+    vista = " ".join(h.value for h in app.html)
     assert vista.count("<summary>") == 2
     assert "Primero" in vista and "soporte://&lt;b&gt;" in vista
     assert "&lt;script&gt;alert(1)&lt;/script&gt; &amp; datos" in vista
@@ -115,3 +122,29 @@ def test_usa_un_prompt_del_servidor(app, monkeypatch):
     # Las tarjetas sin URL quedan registradas como error al conectar.
     eventos = [e["evento"] for e in registro if e["evento"] != "error"]
     assert eventos == ["prompt", "mensaje", "respuesta"]
+
+
+def test_quitar_solo_un_adjunto(app, monkeypatch):
+    responde(monkeypatch, AIMessage("Listo."))
+    app.session_state["adjuntos"] = {"a://1": "Retirado", "b://2": "Conservado"}
+    app.run()
+    app.button(key="quitar_a://1").click().run()
+    assert app.session_state["adjuntos"] == {"b://2": "Conservado"}
+    app.chat_input[0].set_value("Resume").run()
+    assert not app.exception
+    assert "Conservado" in app.session_state["historial"][0].text
+    assert all("Retirado" not in m.text for m in app.session_state["historial"])
+    assert all(b.label != "Quitar" for b in app.button)
+
+
+def test_visor_de_traza():
+    from robotin.app.trazas import Traza
+    from robotin.app.vistas import detalle
+
+    traza = Traza(
+        "recurso", "Citas", "servicios", {"id": "<b>"}, '[{"nombre":"<script>"}]', 0.037
+    )
+    vista = detalle(traza, 1)
+    assert "37 ms" in vista and "JSON original" in vista
+    assert "&lt;b&gt;" in vista and "&lt;script&gt;" in vista
+    assert "<script>" not in vista
