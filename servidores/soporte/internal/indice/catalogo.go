@@ -155,6 +155,42 @@ func Normalizar(s string) string {
 	return strings.Join(strings.Fields(b.String()), " ")
 }
 
+// CoincidePresentacion indica si la presentación pedida aparece, en palabras
+// completas y seguidas, dentro de la del catálogo: "500 mg" coincide con
+// "tabletas 500 mg x 24", pero "100 mg" no coincide con "tabletas 500 mg x 100".
+// Una presentación pedida vacía coincide con cualquiera.
+func CoincidePresentacion(catalogo, pedida string) bool {
+	buscadas := palabrasPresentacion(pedida)
+	if len(buscadas) == 0 {
+		return strings.TrimSpace(pedida) == ""
+	}
+	disponibles := " " + strings.Join(palabrasPresentacion(catalogo), " ") + " "
+	return strings.Contains(disponibles, " "+strings.Join(buscadas, " ")+" ")
+}
+
+// palabrasPresentacion separa las cantidades de sus unidades ("500mg") y
+// descarta los enlaces que no cambian la presentación ("caja de 100").
+func palabrasPresentacion(s string) []string {
+	var b strings.Builder
+	var anterior rune
+	for _, r := range Normalizar(s) {
+		if (unicode.IsDigit(anterior) && unicode.IsLetter(r)) ||
+			(unicode.IsLetter(anterior) && unicode.IsDigit(r)) {
+			b.WriteRune(' ')
+		}
+		b.WriteRune(r)
+		anterior = r
+	}
+	palabras := []string{}
+	for _, p := range strings.Fields(b.String()) {
+		p = strings.Trim(p, ".,;:()")
+		if p != "" && p != "de" && p != "en" {
+			palabras = append(palabras, p)
+		}
+	}
+	return palabras
+}
+
 // plegarAcento reemplaza las vocales acentuadas y la ñ por su letra base.
 func plegarAcento(r rune) rune {
 	switch r {
