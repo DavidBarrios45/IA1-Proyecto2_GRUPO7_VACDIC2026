@@ -53,6 +53,13 @@ def boton(app, texto):
     return next(b for b in app.button if b.label == texto)
 
 
+def test_muestra_los_servicios_caidos(app, monkeypatch):
+    responde(monkeypatch, AIMessage("Hola."))
+    app.run()
+    aviso = app.info[0].value
+    assert "Soporte al cliente" in aviso and "Citas" not in aviso
+
+
 @pytest.mark.parametrize("decision", ["Confirmar", "Cancelar"])
 def test_pide_confirmacion_antes_de_agendar(app, citas, monkeypatch, decision):
     responde(monkeypatch, llamada("agendar_cita", ALTA), AIMessage("Listo."))
