@@ -383,7 +383,7 @@ def limpiar_tablas(
     detalle = calidad.excluir(
         "detalle_venta",
         detalle,
-        (detalle["precio_unitario"] < 0) | ~detalle["descuento"].between(0, 100),
+        (detalle["precio_unitario"] <= 0) | ~detalle["descuento"].between(0, 100),
         "atipico_fuera_de_regla",
     )
     detalle = calidad.excluir(
@@ -392,6 +392,27 @@ def limpiar_tablas(
         ~detalle["producto_id"].isin(producto["producto_id"]),
         "producto_descartado_o_desconocido",
     )
+    q1_cant, q3_cant = detalle["cantidad"].quantile([0.25, 0.75]).tolist()
+    if pd.notna(q3_cant) and q3_cant > q1_cant:
+        limite_cant = q3_cant + 3 * (q3_cant - q1_cant)
+        total_venta = detalle["venta_id"].map(venta.set_index("venta_id")["total"])
+        importe_linea = (
+            detalle["cantidad"]
+            * detalle["precio_unitario"]
+            * (1 - detalle["descuento"] / 100)
+        )
+        inconsistente = (
+            (detalle["cantidad"] > limite_cant)
+            & total_venta.notna()
+            & (total_venta > 0)
+            & (importe_linea > total_venta + 0.01)
+        )
+        detalle = calidad.excluir(
+            "detalle_venta",
+            detalle,
+            inconsistente,
+            "atipico_inconsistente_con_total",
+        )
     for columna in ("cantidad", "precio_unitario"):
         q1, q3 = detalle[columna].quantile([0.25, 0.75]).tolist()
         calidad.cambios["detalle_venta"][f"atipicos_{columna}_conservados"] = (

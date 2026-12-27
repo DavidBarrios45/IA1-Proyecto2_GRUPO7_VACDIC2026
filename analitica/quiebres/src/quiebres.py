@@ -725,7 +725,8 @@ def variables(datos):
                 casos[:, j] = tabla[region].fillna(0).to_numpy()
 
     du = pd.DataFrame(u)
-    medias = {k: du.rolling(k, min_periods=1).mean().to_numpy() for k in (4, 8)}
+    medias = {k: du.rolling(k, min_periods=1).mean().to_numpy() for k in (2, 4, 8)}
+    mediana_8 = du.rolling(8, min_periods=1).median().to_numpy()
     por_producto = du.T.groupby(np.array([c[0] for c in cols])).transform("sum").T
     producto_4 = por_producto.rolling(4, min_periods=1).mean().to_numpy()
 
@@ -744,8 +745,11 @@ def variables(datos):
                 "lag_1": u[origen],
                 "lag_2": u[origen - 1],
                 "lag_4": u[origen - 3],
+                "media_2": medias[2][origen],
                 "media_4": medias[4][origen],
                 "media_8": medias[8][origen],
+                "mediana_8": mediana_8[origen],
+                "tendencia_4_8": medias[4][origen] - medias[8][origen],
                 "producto_media_4": producto_4[origen] / len(datos.sucursal),
                 "semana_sen": np.sin(2 * np.pi * semana / 52),
                 "semana_cos": np.cos(2 * np.pi * semana / 52),
