@@ -40,6 +40,7 @@ class Tarjeta:
     nombre: str
     en_linea: bool = False
     detalle: str = ""
+    sin_respuesta: bool = False  # falló después de cargarse
     tools: list[BaseTool] = field(default_factory=list)
     recursos: list = field(default_factory=list)
     plantillas: list = field(default_factory=list)

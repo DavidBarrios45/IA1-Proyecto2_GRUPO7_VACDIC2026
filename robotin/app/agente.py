@@ -33,6 +33,7 @@ from langgraph.errors import GraphBubbleUp
 from langgraph.types import Command
 
 from .bitacora import registrar
+from .configuracion import cargar
 from .cuentas import Usuario
 from .mcp_cliente import Tarjeta
 from .trazas import Traza, anotar
@@ -51,7 +52,11 @@ SIN_RESULTADO = (
     "Prueba con una pregunta más concreta."
 )
 CANCELADA = "Acción cancelada: no se ejecutó."
-FALLO_TOOL = "La herramienta no respondió. No hay datos de esta consulta."
+FALLO_TOOL = (
+    "El servicio «{tarjeta}» no está disponible en este momento: la consulta falló, "
+    "así que no significa que falten datos. Inténtalo más tarde."
+)
+SERVICIO_CAIDO = "**Aviso:** el servicio «{tarjeta}» no está disponible en este momento."
 FALLO_ESCRITURA = (
     "La herramienta no respondió y no se sabe si la acción se aplicó. "
     "Compruébalo antes de repetirla."
@@ -141,6 +146,8 @@ def instrucciones(usuario: Usuario, tarjetas: list[Tarjeta]) -> str:
         "es una lista, no un objeto) y vuelve a llamarla.",
         "Si falla por un problema técnico del servicio, di solo que la consulta no está "
         "disponible: no repitas nombres de programas, rutas ni instrucciones de instalación.",
+        "Cuando un servicio no esté disponible, pide intentarlo más tarde y no sugieras ir "
+        "a una sucursal, llamar ni usar otro canal.",
         "Si la pregunta pide varios datos, usa las herramientas necesarias antes de responder. "
         "Por ejemplo, si piden qué medicamento dar y si hay en una sucursal, consulta las "
         "existencias del recomendado y, si no hay, busca una alternativa.",
@@ -193,13 +200,22 @@ def instrucciones(usuario: Usuario, tarjetas: list[Tarjeta]) -> str:
         )
     if usuario.sucursal_id:
         texto.append(f"Trabaja en la sucursal con identificador {usuario.sucursal_id}.")
-    caidas = [t.nombre for t in tarjetas if not t.en_linea]
+    caidas = [t for t in tarjetas if not t.en_linea]
     if caidas:
+        # Sin sus herramientas el modelo no sabe qué hacía cada servicio y concluye
+        # que el rol no puede: se le nombran las que roles.yaml le permite.
+        permisos = cargar().roles.get(usuario.rol, {})
+        detalle = "; ".join(
+            f"{t.nombre} ({', '.join(sorted(permisos.get(t.clave, ())))})" for t in caidas
+        )
         texto.append(
-            f"Servicios no disponibles ahora: {', '.join(caidas)}. Los demás funcionan: "
-            "usa tus herramientas como siempre. Solo si ninguna de ellas sirve para la "
-            "pregunta, di que esa consulta no está disponible y que lo intente más tarde. "
-            "No recomiendes contactar a la farmacia ni usar otro canal."
+            f"Servicios caídos ahora y lo que hacía cada uno: {detalle}. Los demás "
+            "funcionan: si alguna de tus herramientas responde la pregunta, úsala y "
+            "contéstala con normalidad (horarios, precios y políticas pueden estar en "
+            "otro servicio). Solo si ninguna sirve y lo que piden es de un servicio "
+            "caído, di que no está disponible y que lo intente más tarde. El rol sí "
+            "puede usarlo, así que no digas que no tienes la capacidad o el permiso, ni "
+            "sugieras la sucursal, una aplicación u otro canal."
         )
     return "\n".join(texto)
 
@@ -224,6 +240,7 @@ class Turno:
     pendientes: list[Accion] = field(default_factory=list)
     trazas: list[Traza] = field(default_factory=list)
     respuesta: str = ""
+    caidas: set[str] = field(default_factory=set)  # tarjetas que no respondieron
 
 
 def _origen(tarjetas: list[Tarjeta], nombre: str) -> tuple[str, str]:
@@ -247,6 +264,8 @@ async def _servicios(tarjetas: list[Tarjeta]) -> list[dict]:
         for tool in tarjeta.tools:
             if tarjeta.originales.get(tool.name) != "listar_servicios":
                 continue
+            if tarjeta.sin_respuesta:  # esperar otra vez demoraría cada pregunta
+                continue
             try:
                 salida = await tool.ainvoke({})
                 servicios = []
@@ -257,6 +276,7 @@ async def _servicios(tarjetas: list[Tarjeta]) -> list[dict]:
                     servicios += dato if isinstance(dato, list) else [dato]
                 return servicios
             except Exception as error:
+                tarjeta.sin_respuesta = True
                 LOGGER.warning(
                     "No se pudo leer los servicios: %s", type(error).__name__
                 )
@@ -694,6 +714,9 @@ class RegistroTools(AgentMiddleware):
                     "args": {**llamada["args"], "servicio": corregido},
                 }
                 request = request.override(tool_call=llamada)
+        origen = next(
+            (t for t in self._tarjetas if llamada["name"] in t.originales), None
+        )
         inicio = perf_counter()
         try:
             resultado = await handler(request)
@@ -701,14 +724,21 @@ class RegistroTools(AgentMiddleware):
             raise
         except Exception as error:
             LOGGER.warning("Falló la tool %s: %s", nombre, type(error).__name__)
+            self._turno.caidas.add(tarjeta)
+            if origen:
+                origen.sin_respuesta = True
             resultado = ToolMessage(
-                FALLO_ESCRITURA if escribe else FALLO_TOOL,
+                FALLO_ESCRITURA if escribe else FALLO_TOOL.format(tarjeta=tarjeta),
                 tool_call_id=llamada["id"],
                 name=llamada["name"],
                 status="error",
             )
         es_mensaje = isinstance(resultado, ToolMessage)
         if es_mensaje:
+            if resultado.status != "error":
+                self._turno.caidas.discard(tarjeta)  # respondió al reintentar
+                if origen:
+                    origen.sin_respuesta = False
             resultado = _con_datos(resultado)
         anotar(
             self._turno.trazas,
@@ -851,6 +881,10 @@ async def _avanzar(
     elif _importes_sin_respaldo(turno.respuesta, turno.historial):
         LOGGER.warning("Se descartó una respuesta con un precio sin respaldo")
         turno.respuesta = _aviso_de_fallo(turno, tarjetas) or SIN_RESPALDO
+        turno.historial = [*turno.historial[:-1], AIMessage(turno.respuesta)]
+    if turno.caidas:  # el aviso no depende de cómo redacte el modelo
+        avisos = "\n".join(SERVICIO_CAIDO.format(tarjeta=t) for t in sorted(turno.caidas))
+        turno.respuesta = f"{avisos}\n\n{turno.respuesta}"
         turno.historial = [*turno.historial[:-1], AIMessage(turno.respuesta)]
     registrar(usuario, "respuesta", texto=turno.respuesta)
     return turno

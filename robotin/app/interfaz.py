@@ -168,6 +168,13 @@ def chat(
     if adjuntos and not turno:
         with st.bottom:
             paneles.recursos_adjuntos(adjuntos, pendientes=True)
+    caidas = [t.nombre for t in tarjetas if not t.en_linea]
+    if caidas:  # a la vista aunque la respuesta del modelo no lo diga
+        with st.bottom:
+            st.info(
+                f"No disponible en este momento: {', '.join(caidas)}. "
+                "Lo demás sigue funcionando."
+            )
     pregunta = st.chat_input(
         "Escribe tu pregunta", key="pregunta", disabled=turno is not None
     )

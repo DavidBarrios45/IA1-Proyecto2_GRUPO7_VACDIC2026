@@ -240,8 +240,10 @@ def test_una_tool_caida_no_tumba_la_respuesta(citas, monkeypatch):
     _, turno = conversar(
         citas, [llamada("listar_servicios", {}), AIMessage("No pude consultarlo.")]
     )
-    assert turno.respuesta == "No pude consultarlo."
-    assert resultado_de(turno).text == agente.FALLO_TOOL
+    aviso = agente.SERVICIO_CAIDO.format(tarjeta="Citas")
+    assert turno.respuesta == f"{aviso}\n\nNo pude consultarlo."
+    assert turno.historial[-1].text == turno.respuesta
+    assert resultado_de(turno).text == agente.FALLO_TOOL.format(tarjeta="Citas")
     assert [t.estado for t in turno.trazas] == ["error"]
 
 
@@ -653,3 +655,20 @@ def test_detecta_nivel_diagnostico_contradicho():
 def test_reintenta_una_vez_si_el_modelo_responde_vacio(citas):
     _, turno = conversar(citas, [AIMessage(""), AIMessage("Respuesta recuperada.")])
     assert turno.respuesta == "Respuesta recuperada."
+
+
+def test_no_insiste_con_un_servicio_que_ya_fallo():
+    intentos = []
+
+    class Tool:
+        name = "listar_servicios"
+
+        async def ainvoke(self, argumentos):
+            intentos.append(argumentos)
+            raise TimeoutError
+
+    tarjeta = mcp_cliente.Tarjeta("citas", "Citas", en_linea=True)
+    tarjeta.tools, tarjeta.originales = [Tool()], {"listar_servicios": "listar_servicios"}
+    for _ in range(2):
+        assert asyncio.run(agente._sucursales([tarjeta])) == {}
+    assert len(intentos) == 1 and tarjeta.sin_respuesta
