@@ -52,10 +52,11 @@ func promptCompararProductos(_ context.Context, req *mcp.GetPromptRequest) (*mcp
 	a := strings.TrimSpace(req.Params.Arguments["producto_a"])
 	b := strings.TrimSpace(req.Params.Arguments["producto_b"])
 	texto := fmt.Sprintf(
-		"Compara estos dos productos de la farmacia para ayudar al cliente a decidir. Usa buscar_producto y consultar_precio "+
+		"Compara estos dos productos de la farmacia usando buscar_producto y consultar_precio "+
 			"para obtener sus datos y precios exactos, y cita la fuente de cada dato. Si de alguno no hay información, dilo claramente "+
 			"en vez de suponer.\n\n- Producto A: %s\n- Producto B: %s\n\n"+
-			"Presenta una comparación breve (precio, presentación y para qué sirve) y una recomendación prudente.", a, b)
+			"Presenta una comparación objetiva (precio, presentación, categoría, laboratorio y si requiere receta) usando solo los datos devueltos por las tools. "+
+			"No des indicaciones médicas, no expliques para qué sirve ni recomiendes cuál tomar para un síntoma; para eso se debe consultar a un farmacéutico.", a, b)
 	return mensajeUsuario(texto), nil
 }
 

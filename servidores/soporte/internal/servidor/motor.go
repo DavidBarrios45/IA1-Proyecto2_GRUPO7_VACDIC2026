@@ -2,6 +2,7 @@ package servidor
 
 import (
 	"context" // contexto de cada operación
+	"strings" // separación de nombre y presentación
 
 	"soporte/internal/indice" // motor RAG (índice vectorial + lectura del catálogo)
 )
@@ -62,6 +63,22 @@ func (m *motorRAG) Precio(producto, presentacion string) ([]indice.Producto, err
 			continue // si se pidió una presentación, debe estar en la del catálogo
 		}
 		coincidencias = append(coincidencias, p)
+	}
+	if len(coincidencias) > 0 || strings.TrimSpace(presentacion) != "" {
+		return coincidencias, nil
+	}
+	// Si el modelo incluyó la presentación dentro de "producto" (p. ej. "Acetaminofén 500 mg"),
+	// se separa solo cuando el prefijo coincide exactamente con el nombre del producto y
+	// el resto coincide con la presentación real (sin aproximar productos ni presentaciones).
+	for _, p := range catalogo {
+		nombre := indice.Normalizar(p.Campos[indice.ColProducto])
+		if nombre == "" || !strings.HasPrefix(objetivo, nombre+" ") {
+			continue
+		}
+		resto := strings.TrimSpace(strings.TrimPrefix(objetivo, nombre))
+		if resto != "" && indice.CoincidePresentacion(p.Campos[indice.ColPresentacion], resto) {
+			coincidencias = append(coincidencias, p)
+		}
 	}
 	return coincidencias, nil
 }

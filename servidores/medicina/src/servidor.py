@@ -107,19 +107,25 @@ def _termino_inventario(obtener_motor: Callable[[], Any], medicamento: str) -> s
 
 # Rangos admisibles de los datos del paciente. Rechazar entradas fuera de rango
 # es una regla de seguridad del servidor (no del prompt): evita que el motor
-# razone sobre datos imposibles (edad negativa, días de evolución absurdos...).
+# razone sobre datos imposibles (edad negativa, peso imposible, días absurdos...).
 EDAD_MAXIMA = 120
+PESO_MAXIMO = 500.0
 
 
 def _validar_rango(
     edad: Optional[int] = None,
     dias_evolucion: Optional[int] = None,
     sucursal_id: Optional[int] = None,
+    peso: Optional[float] = None,
 ) -> None:
     """Valida los datos numéricos del paciente; lanza ValueError si están fuera de
     rango para que la tool devuelva un error en vez de un diagnóstico inventado."""
     if edad is not None and not (0 <= edad <= EDAD_MAXIMA):
         raise ValueError(f"edad fuera de rango: {edad} (admitido 0..{EDAD_MAXIMA}).")
+    if peso is not None and not (0 < peso <= PESO_MAXIMO):
+        raise ValueError(
+            f"peso fuera de rango: {peso} (admitido > 0 y <= {PESO_MAXIMO} kg)."
+        )
     if dias_evolucion is not None and dias_evolucion < 0:
         raise ValueError(
             f"dias_evolucion fuera de rango: {dias_evolucion} (debe ser >= 0)."
@@ -186,6 +192,7 @@ def crear_app(
         embarazo: bool = False,
         candidatas: Optional[list[str]] = None,
         dias_evolucion: Optional[int] = None,
+        peso: Optional[float] = None,
     ) -> dict:
         """Úsala cuando describan los síntomas de un paciente y pregunten qué
         enfermedad podría tener o cuál es el diagnóstico probable (p. ej. «tiene
@@ -195,7 +202,7 @@ def crear_app(
         puntaje, las probabilidades por enfermedad, los signos de alarma detectados
         y si el paciente requiere referencia médica. No inventa: si los datos no
         alcanzan, el diagnóstico es nulo y pide referencia."""
-        _validar_rango(edad=edad, dias_evolucion=dias_evolucion)
+        _validar_rango(edad=edad, dias_evolucion=dias_evolucion, peso=peso)
         resultado = obtener().consultar(
             _consulta(presentes, ausentes, edad, sexo, embarazo,
                       None, None, None, candidatas, dias_evolucion)
@@ -223,6 +230,7 @@ def crear_app(
         tratamiento_actual: Optional[list[str]] = None,
         candidatas: Optional[list[str]] = None,
         dias_evolucion: Optional[int] = None,
+        peso: Optional[float] = None,
     ) -> dict:
         """Recomienda únicamente medicamentos SEGUROS para el diagnóstico más
         probable del paciente, con su dosis de referencia del catálogo (nunca
@@ -230,7 +238,7 @@ def crear_app(
         (alergia, contraindicación, edad, embarazo o interacción) y si requiere
         referencia médica. Nunca recomienda un medicamento contraindicado. Ante
         signos de alarma antepone la referencia médica a cualquier recomendación."""
-        _validar_rango(edad=edad, dias_evolucion=dias_evolucion)
+        _validar_rango(edad=edad, dias_evolucion=dias_evolucion, peso=peso)
         resultado = obtener().consultar(
             _consulta(presentes, ausentes, edad, sexo, embarazo,
                       alergias, cronicas, tratamiento_actual, candidatas, dias_evolucion)

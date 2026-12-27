@@ -138,6 +138,7 @@ class ClienteBaseDatos:
             {
                 "sucursal_id": fila.get("sucursal_id"),
                 "sucursal": fila.get("sucursal"),
+                "producto_id": fila.get("producto_id"),
                 "producto": fila.get("producto"),
                 "presentacion": fila.get("presentacion"),
                 "requiere_receta": fila.get("requiere_receta"),
@@ -145,17 +146,37 @@ class ClienteBaseDatos:
             }
             for fila in filas
         ]
-        total = sum(
-            int(fila.get("existencias") or 0) for fila in filas
-        )
-        return {
+        por_producto: dict[tuple, dict] = {}
+        for fila in filas:
+            clave = (fila.get("producto_id"), fila.get("producto"), fila.get("presentacion"))
+            item = por_producto.setdefault(
+                clave,
+                {
+                    "producto_id": fila.get("producto_id"),
+                    "producto": fila.get("producto"),
+                    "presentacion": fila.get("presentacion"),
+                    "existencias": 0,
+                },
+            )
+            item["existencias"] += int(fila.get("existencias") or 0)
+        resumen_productos = list(por_producto.values())
+        total = sum(int(fila.get("existencias") or 0) for fila in filas)
+        salida = {
             "medicamento": medicamento,
             "sucursal_id": sucursal_id,
             "disponible": total > 0,
-            "existencias_total": total,
+            "existencias_por_producto": resumen_productos,
             "sucursales": sucursales,
             "num_filas": resultado.get("num_filas", len(filas)),
         }
+        if len(resumen_productos) > 1:
+            salida["aviso"] = (
+                "Coinciden varios productos distintos: reporta cada uno por separado "
+                "y no sumes sus existencias en una sola cifra."
+            )
+        else:
+            salida["existencias_total"] = total
+        return salida
 
 
 def desde_entorno(secreto: str) -> ClienteBaseDatos:
