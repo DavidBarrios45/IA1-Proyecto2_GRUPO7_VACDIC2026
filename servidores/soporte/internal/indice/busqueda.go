@@ -30,7 +30,11 @@ func (i *Indice) BuscarPorTipo(ctx context.Context, consulta string, k int, tipo
 		if tipo != "" && c.Metadata["tipo"] != tipo {
 			continue // otro tipo de documento: no corresponde a esta tool
 		}
-		if c.Similarity < i.cfg.UmbralSimilitud {
+		// En políticas, una pregunta corta ("¿Aceptan tarjeta?") queda bajo el
+		// umbral aunque el documento la responda: se acepta también si el texto
+		// contiene todas sus palabras importantes.
+		if c.Similarity < i.cfg.UmbralSimilitud &&
+			!(tipo == "politica" && c.Similarity >= similitudMinimaConPalabras && contienePalabras(c.Content, consulta)) {
 			continue // bajo el umbral: se descarta para no inventar
 		}
 		resultados = append(resultados, Resultado{

@@ -101,6 +101,7 @@ documentos del tutor en `datos/soporte/`:
 | Tamaño de fragmento | `800` caracteres | Las políticas son cortas; una sección cabe en un fragmento enfocado y preciso. |
 | Umbral de similitud | `0.65` | Calibrado con `nomic-embed-text`: los aciertos quedan en ≥0.66 y las preguntas trampa en ≤0.63. |
 | Prefijos de tarea | `search_document:` / `search_query:` | Es la forma documentada de usar `nomic-embed-text`; sin ellos las similitudes se juntan. |
+| Coincidencia por palabras (solo políticas) | similitud ≥ `0.5` y todas las palabras importantes en el texto | Las preguntas cortas («¿Aceptan tarjeta?», «¿A qué hora abren?») quedan bajo `0.65` aunque el documento las responda, y bajar el umbral dejaría pasar preguntas trampa. |
 
 ### Configuración (variables de entorno)
 
