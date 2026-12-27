@@ -14,6 +14,7 @@ import pytest
 import uvicorn
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.tools import tool
 
 from robotin.app import agente, mcp_cliente
 from robotin.app.configuracion import Configuracion, Servidor, cargar
@@ -448,3 +449,65 @@ def test_una_lista_vacia_llega_al_modelo():
         content=[], tool_call_id="x", artifact={"structured_content": {"result": []}}
     )
     assert '{"result": []}' in agente._con_datos(mensaje).text
+
+
+def farmacia_simulada():
+    """Medicina con dos medicamentos recomendados."""
+
+    @tool
+    def recomendar_medicamento() -> str:
+        """Recomienda."""
+        return json.dumps({"tratamiento": [{"medicamento": "a_500"}, {"medicamento": "suero"}]})
+
+    @tool
+    def revisar_existencias(medicamento: str) -> str:
+        """Existencias."""
+        return json.dumps({"medicamento": medicamento, "existencias_total": 3})
+
+    tarjeta = mcp_cliente.Tarjeta("medicina", "Medicina")
+    tarjeta.tools = [recomendar_medicamento, revisar_existencias]
+    tarjeta.originales = {t.name: t.name for t in tarjeta.tools}
+    return [tarjeta]
+
+
+def atender(respuestas):
+    tarjetas = farmacia_simulada()
+    turno = agente.Turno([], [HumanMessage("¿Qué le doy y hay?")])
+    robot = agente.crear_agente(ModeloFalso(responses=respuestas), GERENTE, tarjetas, turno)
+    asyncio.run(agente.preguntar(robot, GERENTE, tarjetas, turno))
+    return turno
+
+
+def revisar(medicamento):
+    return llamada("revisar_existencias", {"medicamento": medicamento})
+
+
+def test_la_recomendacion_recuerda_los_pasos_sin_ensuciar_la_traza():
+    turno = atender([llamada("recomendar_medicamento", {}), AIMessage("Tome a_500.")])
+    assert "a_500, suero" in resultado_de(turno).text
+    assert "revisar_existencias" not in turno.trazas[0].respuesta
+
+
+def test_no_se_afirman_existencias_sin_consultarlas(citas):
+    turno = atender(
+        [
+            llamada("recomendar_medicamento", {}),
+            revisar("a_500"),
+            AIMessage("No hay existencias de suero."),
+            revisar("suero"),
+            AIMessage("Hay 3 unidades de cada uno."),
+        ]
+    )
+    assert turno.respuesta == "Hay 3 unidades de cada uno."
+    assert [t.nombre for t in turno.trazas].count("revisar_existencias") == 2
+
+
+def test_si_insiste_sin_consultar_la_respuesta_no_se_muestra():
+    turno = atender(
+        [
+            llamada("recomendar_medicamento", {}),
+            AIMessage("Hay disponibles."),
+            AIMessage("Sí, hay disponibles."),
+        ]
+    )
+    assert turno.respuesta == agente.SIN_VERIFICAR
