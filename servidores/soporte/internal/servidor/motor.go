@@ -15,7 +15,7 @@ type Motor interface {
 	// BuscarPolitica devuelve fragmentos de las políticas relevantes a la pregunta.
 	BuscarPolitica(ctx context.Context, consulta string, k int) ([]indice.Resultado, error)
 	// Precio devuelve las filas del catálogo cuyo producto coincide exactamente
-	// (y, si se indica, también la presentación). Nunca aproxima.
+	// (y, si se indica, cuya presentación contiene la pedida). Nunca aproxima.
 	Precio(producto, presentacion string) ([]indice.Producto, error)
 	// Reindexar reconstruye el índice; ruta vacía usa la carpeta configurada.
 	Reindexar(ctx context.Context, ruta string) (indice.Reporte, error)
@@ -53,14 +53,13 @@ func (m *motorRAG) Precio(producto, presentacion string) ([]indice.Producto, err
 		return nil, err
 	}
 	objetivo := indice.Normalizar(producto)
-	objetivoPres := indice.Normalizar(presentacion)
 	coincidencias := []indice.Producto{}
 	for _, p := range catalogo {
 		if indice.Normalizar(p.Campos[indice.ColProducto]) != objetivo {
 			continue // el nombre del producto debe coincidir exactamente
 		}
-		if objetivoPres != "" && indice.Normalizar(p.Campos[indice.ColPresentacion]) != objetivoPres {
-			continue // si se pidió una presentación, también debe coincidir
+		if !indice.CoincidePresentacion(p.Campos[indice.ColPresentacion], presentacion) {
+			continue // si se pidió una presentación, debe estar en la del catálogo
 		}
 		coincidencias = append(coincidencias, p)
 	}
