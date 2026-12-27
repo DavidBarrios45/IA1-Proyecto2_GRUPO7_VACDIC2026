@@ -17,6 +17,7 @@ from langchain.agents.middleware import (
     HumanInTheLoopMiddleware,
     ModelCallLimitMiddleware,
     ModelFallbackMiddleware,
+    hook_config,
 )
 from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
 from langchain_core.language_models import BaseChatModel
@@ -56,6 +57,12 @@ SIN_RESPALDO = (
     "No puedo confirmar el precio que iba a dar: no coincide con lo que devolvieron "
     "las consultas. Pregúntame el precio indicando el nombre del producto."
 )
+SIN_VERIFICAR = (
+    "No pude verificar las existencias de todos los medicamentos recomendados. "
+    "Pregúntame por cada uno indicando la sucursal."
+)
+# Palabras con las que una respuesta afirma algo sobre el inventario.
+INVENTARIO = re.compile(r"existencia|disponib|unidades|\bstock\b", re.IGNORECASE)
 # Importes en quetzales escritos en una respuesta.
 IMPORTE = re.compile(
     r"(?:\bQ|\$)\s?(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s*quetzales"
@@ -103,7 +110,10 @@ def instrucciones(usuario: Usuario, tarjetas: list[Tarjeta]) -> str:
             "edad, alergias y tratamiento actual (ya incluye el diagnóstico); "
             "2) llama revisar_existencias una vez por cada identificador recomendado, "
             "con un solo medicamento por llamada y la sucursal pedida; "
-            "3) si no hay, sugerir_alternativa. "
+            "3) si no hay, sugerir_alternativa; "
+            "4) responde con todos los medicamentos recomendados, cada uno con su nombre, "
+            "su dosis y si hay o no en la sucursal y cuántas existencias. Que a uno le "
+            "falten existencias no quita los que sí hay. "
             "Si no devuelve tratamiento o pide referir al paciente, dilo y no propongas "
             "ningún medicamento por tu cuenta. "
             "No anuncies una consulta: llama la herramienta antes de responder. Ofrece las "
@@ -268,6 +278,50 @@ def _con_datos(mensaje: ToolMessage) -> ToolMessage:
     return mensaje.model_copy(update={"content": f"{mensaje.text}\n{detalle}"})
 
 
+def _recomendados(texto: str) -> list[str]:
+    """Identificadores del tratamiento que devolvió recomendar_medicamento."""
+    try:
+        return [m["medicamento"] for m in json.loads(texto)["tratamiento"]]
+    except (ValueError, TypeError, KeyError):
+        return []
+
+
+def _pasos_pendientes(texto: str) -> str:
+    """Recordatorio junto al resultado de una recomendación: un modelo pequeño
+    suele revisar un solo medicamento y omitir la dosis."""
+    identificadores = _recomendados(texto)
+    if not identificadores:
+        return ""
+    return (
+        "Si preguntan por existencias, antes de responder llama revisar_existencias "
+        f"una vez por cada uno de: {', '.join(identificadores)}. Responde con el nombre "
+        "y la dosis de cada uno, y cada producto que devuelva la consulta con sus "
+        "propias existencias."
+    )
+
+
+def _sin_revisar(trazas: list[Traza], respuesta: str) -> list[str]:
+    """Medicamentos recomendados de cuyas existencias habla la respuesta sin
+    haberlos consultado."""
+    if not INVENTARIO.search(respuesta):
+        return []
+    hechas = [t for t in trazas if t.estado == "ok"]
+    recomendados = [
+        identificador
+        for t in hechas
+        if t.nombre == "recomendar_medicamento"
+        for identificador in _recomendados(t.respuesta)
+    ]
+    revisados = [
+        str(t.argumentos.get("medicamento", ""))
+        for t in hechas
+        if t.nombre == "revisar_existencias"
+    ]
+    return [
+        r for r in recomendados if not any(v and r.startswith(v) for v in revisados)
+    ]
+
+
 def _importes_sin_respaldo(respuesta: str, mensajes: list[BaseMessage]) -> list[str]:
     """Importes de la respuesta que no salen de una tool ni de un recurso
     adjunto. Lo que escriba el usuario no respalda un precio."""
@@ -294,6 +348,25 @@ class RegistroTools(AgentMiddleware):
         super().__init__()
         self._usuario, self._tarjetas, self._turno = usuario, tarjetas, turno
         self._nombres: str | None = None
+        self._recordado = False
+
+    @hook_config(can_jump_to=["model"])
+    async def aafter_model(self, state, runtime):
+        """Devuelve la pregunta al modelo, una vez, si respondió sobre
+        existencias que no consultó."""
+        ultimo = state["messages"][-1]
+        if self._recordado or not isinstance(ultimo, AIMessage) or ultimo.tool_calls:
+            return None
+        faltan = _sin_revisar(self._turno.trazas, ultimo.text)
+        if not faltan:
+            return None
+        self._recordado = True
+        aviso = (
+            "Verificación de Robotín: todavía no consultaste las existencias de "
+            f"{', '.join(faltan)}. Llama revisar_existencias para cada uno y después "
+            "responde de nuevo la pregunta completa."
+        )
+        return {"messages": [HumanMessage(aviso)], "jump_to": "model"}
 
     async def awrap_model_call(self, request, handler):
         """Sin los nombres, el modelo no sabe qué identificador es "Zona 10"."""
@@ -354,6 +427,14 @@ class RegistroTools(AgentMiddleware):
                 "error" if es_mensaje and resultado.status == "error" else "ok",
             ),
         )
+        if (
+            es_mensaje
+            and nombre == "recomendar_medicamento"
+            and (pasos := _pasos_pendientes(resultado.text))
+        ):
+            resultado = resultado.model_copy(
+                update={"content": f"{resultado.text}\n{pasos}"}
+            )
         return resultado
 
 
@@ -446,6 +527,10 @@ async def _avanzar(
         turno.respuesta = _aviso_de_fallo(turno, tarjetas) or (
             CANCELADA if cancelada else SIN_RESULTADO
         )
+        turno.historial = [*turno.historial[:-1], AIMessage(turno.respuesta)]
+    elif _sin_revisar(turno.trazas, turno.respuesta):
+        LOGGER.warning("Se descartó una respuesta con existencias sin consultar")
+        turno.respuesta = _aviso_de_fallo(turno, tarjetas) or SIN_VERIFICAR
         turno.historial = [*turno.historial[:-1], AIMessage(turno.respuesta)]
     elif _importes_sin_respaldo(turno.respuesta, turno.historial):
         LOGGER.warning("Se descartó una respuesta con un precio sin respaldo")
