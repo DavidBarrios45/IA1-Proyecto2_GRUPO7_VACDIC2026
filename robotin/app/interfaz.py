@@ -24,6 +24,19 @@ from robotin.app.modelo import crear_modelos  # noqa: E402
 from robotin.app.tokens import Sesion  # noqa: E402
 
 
+def _origen_inseguro() -> bool:
+    """True si la app se sirve por HTTP fuera de localhost/127.0.0.1."""
+    try:
+        headers = st.context.headers
+        host = (headers.get("Host") or "").split(":", 1)[0].strip("[]").lower()
+        proto = (headers.get("X-Forwarded-Proto") or "").split(",", 1)[0].strip().lower()
+    except Exception:
+        return False
+    if not host or host in {"localhost", "127.0.0.1", "::1"}:
+        return False
+    return proto != "https"
+
+
 def pantalla_login() -> None:
     with st.form("login"):
         st.subheader("Iniciar sesión")
@@ -49,6 +62,11 @@ def pantalla_login() -> None:
         st.error(str(error))
         return
     if mantener:
+        if _origen_inseguro():
+            st.session_state["aviso_sesion"] = (
+                "La sesión persistente requiere HTTPS o entrar por localhost/127.0.0.1; "
+                "al recargar podría cerrarse la sesión."
+            )
         try:
             valor = recordar.crear(cuenta, version)
             st.session_state["permiso"] = recordar.huella(valor)
