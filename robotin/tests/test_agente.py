@@ -355,6 +355,16 @@ def test_el_modelo_sale_de_la_configuracion():
         }
     )
     assert principal.model_name == "modelo-d:free"
+    principal, _ = crear_modelos(
+        {
+            "LLM_PROVEEDOR": "cloudflare",
+            "LLM_MODELO": "@cf/modelo-e",
+            "CF_ACCOUNT_ID": "cuenta-falsa",
+            "CF_API_TOKEN": "clave-falsa",
+        }
+    )
+    assert principal.model_name == "@cf/modelo-e"
+    assert principal.openai_api_base.endswith("/accounts/cuenta-falsa/ai/v1")
 
 
 @pytest.mark.parametrize(
@@ -368,6 +378,7 @@ def test_el_modelo_sale_de_la_configuracion():
             "LLM_MODELO": "modelo-de-pago",
             "OPENROUTER_API_KEY": "clave-falsa",
         },
+        {"LLM_PROVEEDOR": "cloudflare", "LLM_MODELO": "m", "CF_API_TOKEN": "clave-falsa"},
     ],
 )
 def test_rechaza_configuracion_incompleta(entorno):

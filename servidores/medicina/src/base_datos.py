@@ -12,6 +12,7 @@ este token: lo emite y lo usa el servidor.
 """
 
 import os
+import unicodedata
 from time import time
 from typing import Any, Optional
 
@@ -27,6 +28,19 @@ VISTA_INVENTARIO = "farmacia.v_inventario_actual"
 def _escapar(texto: str) -> str:
     """Escapa comillas simples para incrustar un literal en SQL de forma segura."""
     return texto.replace("'", "''")
+
+
+def _patron(texto: str) -> str:
+    """Patrón LIKE sin tildes ni «de»: 'sales rehidratacion' encuentra
+    'sales de rehidratación'."""
+    plano = unicodedata.normalize("NFKD", texto.lower())
+    plano = "".join(c for c in plano if not unicodedata.combining(c))
+    palabras = [p for p in plano.split() if p != "de"] or [plano]
+    return "%" + "%".join(_escapar(p) for p in palabras) + "%"
+
+
+def _sin_tildes(columna: str) -> str:
+    return f"translate(lower({columna}), 'áéíóúü', 'aeiouu')"
 
 
 class ClienteBaseDatos:
@@ -60,14 +74,14 @@ class ClienteBaseDatos:
     def _sql_existencias(self, medicamento: str, sucursal_id: Optional[int]) -> str:
         """Construye el SELECT de inventario. El nombre del medicamento se escapa;
         sucursal_id ya viene validado como entero, así que no hay inyección."""
-        patron = f"%{_escapar(medicamento)}%"
+        patron = _patron(medicamento)
         sql = (
             "SELECT producto_id, producto, principio_activo, laboratorio, "
             "presentacion, requiere_receta, sucursal_id, sucursal, "
             "estado_sucursal, fecha_inventario, existencias "
             f"FROM {VISTA_INVENTARIO} "
-            f"WHERE (lower(producto) LIKE lower('{patron}') "
-            f"OR lower(principio_activo) LIKE lower('{patron}'))"
+            f"WHERE ({_sin_tildes('producto')} LIKE '{patron}' "
+            f"OR {_sin_tildes('principio_activo')} LIKE '{patron}')"
         )
         if sucursal_id is not None:
             sql += f" AND sucursal_id = {int(sucursal_id)}"
