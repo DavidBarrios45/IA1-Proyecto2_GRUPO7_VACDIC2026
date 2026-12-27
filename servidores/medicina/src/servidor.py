@@ -8,6 +8,8 @@ prompts solo consultan el motor a través del puente janus (src/motor.py).
 
 import json
 import os
+import re
+import unicodedata
 from typing import Any, Awaitable, Callable, Optional
 
 from mcp.server.fastmcp import FastMCP
@@ -15,6 +17,25 @@ from mcp.server.transport_security import TransportSecuritySettings
 
 from .autenticacion import Autenticacion
 from .motor import motor as obtener_motor
+
+
+# Formas corrientes de decir un síntoma que Prolog conoce con otro nombre.
+_SINONIMOS = {
+    "dolor_de_cuerpo": "mialgias",
+    "dolor_corporal": "mialgias",
+    "dolor_muscular": "mialgias",
+}
+
+
+def _identificadores(sintomas: Optional[list[str]]) -> list[str]:
+    """Escribe cada síntoma como lo nombra Prolog ('Congestión nasal' es
+    'congestion_nasal'): el modelo no siempre respeta los guiones bajos."""
+    resultado = []
+    for sintoma in sintomas or []:
+        sin_tildes = unicodedata.normalize("NFKD", sintoma).encode("ascii", "ignore").decode()
+        identificador = re.sub(r"[\s_-]+", "_", sin_tildes.strip().lower())
+        resultado.append(_SINONIMOS.get(identificador, identificador))
+    return resultado
 
 
 def _consulta(
@@ -34,8 +55,8 @@ def _consulta(
         "edad": edad,
         "sexo": sexo,
         "embarazo": embarazo,
-        "presentes": presentes or [],
-        "ausentes": ausentes or [],
+        "presentes": _identificadores(presentes),
+        "ausentes": _identificadores(ausentes),
         "alergias": alergias or [],
         "cronicas": cronicas or [],
         "tratamiento_actual": tratamiento_actual or [],
