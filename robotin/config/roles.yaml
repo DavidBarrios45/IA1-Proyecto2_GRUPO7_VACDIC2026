@@ -1,0 +1,179 @@
+# Capa 1 del control de acceso: qué tarjetas conecta Robotín, qué tools entrega
+# al modelo y qué recursos y prompts muestra según el rol. No reemplaza los permisos de los servidores ni de las
+# bases de datos. Las tarjetas son las claves de servers.yaml.
+# Lo que no está en la lista del rol no llega al modelo ni a la pantalla.
+
+# Modifican datos: Robotín pide confirmación antes de ejecutarlas.
+requiere_confirmacion:
+  - agendar_cita
+  - cancelar_cita
+  - registrar_asistencia
+  - reindexar_catalogo
+
+roles:
+  cliente:
+    soporte:
+      - buscar_producto
+      - consultar_precio
+      - consultar_politica
+    marketing:
+      - productos_relacionados
+    base_datos:
+      - listar_vistas
+      - describir_vista
+      - consultar
+    citas:
+      - listar_servicios
+      - consultar_disponibilidad
+      - agendar_cita
+      - mis_citas
+      - cancelar_cita
+
+  farmaceutico:
+    medicina:
+      - diagnosticar
+      - recomendar_medicamento
+      - verificar_interacciones
+      - revisar_existencias
+      - sugerir_alternativa
+    soporte:
+      - buscar_producto
+      - consultar_precio
+      - consultar_politica
+    marketing:
+      - productos_relacionados
+    base_datos:
+      - listar_vistas
+      - describir_vista
+      - consultar
+    citas:
+      - listar_servicios
+      - consultar_disponibilidad
+      - agendar_cita
+      - cancelar_cita
+      - agenda_sucursal
+      - registrar_asistencia
+
+  gerente:
+    medicina:
+      - diagnosticar
+      - recomendar_medicamento
+      - verificar_interacciones
+      - revisar_existencias
+      - sugerir_alternativa
+    soporte:
+      - buscar_producto
+      - consultar_precio
+      - consultar_politica
+      - reindexar_catalogo
+    marketing:
+      - evaluar_k
+      - segmentar_clientes
+      - describir_segmento
+      - segmento_de_cliente
+      - riesgo_abandono
+      - clientes_en_riesgo
+      - productos_relacionados
+      - proponer_campana
+    base_datos:
+      - listar_vistas
+      - describir_vista
+      - consultar
+      - explicar_consulta
+    citas:
+      - listar_servicios
+      - consultar_disponibilidad
+      - agenda_sucursal
+
+# URIs y plantillas tal como las publica cada servidor.
+recursos:
+  cliente:
+    soporte:
+      - "soporte://indice"
+      - "soporte://documentos"
+      - "soporte://documentos/{id}"
+    base_datos:
+      - "bd://vistas"
+      - "bd://vistas/{nombre}"
+    citas:
+      - "citas://servicios"
+      - "citas://politica-cancelacion"
+
+  farmaceutico:
+    medicina:
+      - "medicina://enfermedades"
+      - "medicina://medicamentos/{principio_activo}"
+      - "medicina://signos-alarma"
+    soporte:
+      - "soporte://indice"
+      - "soporte://documentos"
+      - "soporte://documentos/{id}"
+    base_datos:
+      - "bd://vistas"
+      - "bd://vistas/{nombre}"
+    citas:
+      - "citas://servicios"
+      - "citas://politica-cancelacion"
+      - "citas://agenda/{sucursal}/{fecha}"
+
+  gerente:
+    medicina:
+      - "medicina://enfermedades"
+      - "medicina://medicamentos/{principio_activo}"
+      - "medicina://signos-alarma"
+    soporte:
+      - "soporte://indice"
+      - "soporte://documentos"
+      - "soporte://documentos/{id}"
+    marketing:
+      - "marketing://variables"
+      - "marketing://segmentacion/actual"
+      - "marketing://segmentos/{id}"
+      - "marketing://modelos/abandono"
+      - "marketing://reglas-asociacion"
+    base_datos:
+      - "bd://vistas"
+      - "bd://vistas/{nombre}"
+    citas:
+      - "citas://servicios"
+      - "citas://politica-cancelacion"
+      - "citas://agenda/{sucursal}/{fecha}"
+
+prompts:
+  cliente:
+    soporte:
+      - atencion_cliente
+      - comparar_productos
+    base_datos:
+      - pregunta_a_sql
+    citas:
+      - agendar_guiado
+
+  farmaceutico:
+    medicina:
+      - consulta_paciente
+      - revisar_tratamiento
+    soporte:
+      - atencion_cliente
+      - comparar_productos
+    base_datos:
+      - pregunta_a_sql
+    citas:
+      - agendar_guiado
+      - resumen_agenda
+
+  gerente:
+    medicina:
+      - consulta_paciente
+      - revisar_tratamiento
+    soporte:
+      - atencion_cliente
+      - comparar_productos
+    marketing:
+      - plan_de_campanas
+      - explicar_segmentacion
+      - plan_de_retencion
+    base_datos:
+      - pregunta_a_sql
+    citas:
+      - resumen_agenda

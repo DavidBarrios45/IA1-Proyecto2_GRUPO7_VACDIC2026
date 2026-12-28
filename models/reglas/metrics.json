@@ -1,0 +1,13 @@
+{
+  "version": "1.0.0",
+  "fecha_corte": "2026-09-01",
+  "algoritmo": "apriori",
+  "nivel": "nombre",
+  "soporte_min": 0.01,
+  "confianza_min": 0.25,
+  "tasa_acierto_top5": 0.738,
+  "linea_base_mas_vendidos": 0.6529,
+  "mejora_relativa": 0.1304,
+  "reglas_totales": 8,
+  "casos_evaluados": 893
+}

@@ -1,0 +1,192 @@
+# CI maestro. Corre en todos los PR, sin filtros por ruta, para que "CI completo"
+# pueda ser el único check obligatorio de main y develop.
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  medicina:
+    name: Medicina
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      # El repositorio usa SHA-256. El archivo de la API preserva el commit exacto.
+      - name: Descargar el código del commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
+      - name: Instalar SWI-Prolog
+        run: sudo apt-get update && sudo apt-get install -y swi-prolog
+      # Pruebas de la lógica en Prolog (plunit). Sale 0 si pasan, 1 si falla alguna.
+      - name: Pruebas de Prolog (plunit)
+        run: swipl -g 'catch((run_tests -> T=0 ; T=1), _, T=2), halt(T)' servidores/medicina/prolog/pruebas/motor_test.pl
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r servidores/medicina/requirements.txt pytest
+      # El test del puente janus se omite solo si janus_swi no está en el runner.
+      - run: python -m pytest -q servidores/medicina/tests
+
+  soporte:
+    name: Soporte
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # El repositorio usa SHA-256. El archivo de la API preserva el commit exacto.
+      - name: Descargar el código del commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+      - name: Vet y pruebas
+        working-directory: servidores/soporte
+        run: |
+          go vet ./...
+          go test ./...
+
+  marketing:
+    name: Marketing
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Descargar el código del commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: servidores/marketing/package-lock.json
+      - name: Instalar dependencias y probar Marketing
+        working-directory: servidores/marketing
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+  base-datos:
+    name: Base de datos
+    uses: ./.github/workflows/base-datos.yml
+
+  citas:
+    name: Citas
+    uses: ./.github/workflows/citas.yml
+
+  limpieza:
+    name: Limpieza
+    uses: ./.github/workflows/limpieza.yml
+
+  quiebres:
+    name: Quiebres
+    uses: ./.github/workflows/quiebres.yml
+
+  reglas:
+    name: Reglas
+    uses: ./.github/workflows/reglas.yml
+
+  abandono:
+    name: Abandono
+    uses: ./.github/workflows/abandono.yml
+
+  robotin:
+    name: Robotín
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ROBOTIN_TEST_DSN: postgresql://postgres:local-test-postgres@127.0.0.1:5432/farmacia_test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-test-postgres
+          POSTGRES_DB: farmacia_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      # El repositorio usa SHA-256. El archivo de la API preserva el commit exacto.
+      - name: Descargar el código del commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      # Las pruebas del agente levantan el servidor de Citas con una agenda simulada.
+      - run: python -m pip install -r robotin/requirements.txt -r servidores/citas/requirements.txt pytest
+      - name: Preparar la base descartable de la farmacia
+        run: |
+          psql "$ROBOTIN_TEST_DSN" -q -v ON_ERROR_STOP=1 -f bd/farmacia/01_esquema.sql
+          psql "$ROBOTIN_TEST_DSN" -q -v ON_ERROR_STOP=1 -f bd/farmacia/02_datos_ejemplo.sql
+      - run: python -m pytest -q robotin/tests
+
+  secretos:
+    name: Secretos
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Sin historial de Git: se comparan el commit base y el nuevo. Sin base
+      # (ejecución manual) se revisa todo el repositorio.
+      - name: Descargar el commit y su base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/base" "$RUNNER_TEMP/nuevo"
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1 -C "$RUNNER_TEMP/nuevo"
+          if [ -n "$BASE" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/tarball/$BASE" | tar -xz --strip-components=1 -C "$RUNNER_TEMP/base"
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Pruebas del revisor
+        run: |
+          python -m pip install pytest
+          python -m pytest -q "$RUNNER_TEMP/nuevo/scripts/test_revisar_secretos.py"
+      - name: Buscar credenciales en las líneas agregadas
+        working-directory: ${{ runner.temp }}
+        run: |
+          # git diff sale con 1 cuando hay diferencias; con más de 1, falló.
+          git -c core.quotepath=false diff --no-index --no-color --unified=0 base nuevo > cambios.diff || [ $? -eq 1 ]
+          python nuevo/scripts/revisar_secretos.py --prefijo b/nuevo/ < cambios.diff
+
+  completo:
+    name: CI completo
+    if: always()
+    needs: [medicina, soporte, marketing, base-datos, citas, limpieza, quiebres, reglas, abandono, robotin, secretos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Exigir que todos los jobs terminaran bien
+        env:
+          RESULTADOS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTADOS"
+          for resultado in $RESULTADOS; do
+            [ "$resultado" = success ] || exit 1
+          done

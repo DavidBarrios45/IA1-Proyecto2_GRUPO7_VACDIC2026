@@ -1,0 +1,39 @@
+# Conserva el nombre del proyecto de bd/farmacia para reutilizar su volumen.
+name: farmacia
+
+include:
+  - ../../bd/farmacia/docker-compose.yml
+
+services:
+  mcp-base-datos:
+    build: ../../servidores/base-datos
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET}
+      ORIGINS_PERMITIDOS: ${ORIGINS_PERMITIDOS:-}
+      FARMACIA_DB_HOST: farmacia
+      FARMACIA_DB_PORT: '5432'
+      FARMACIA_DB_NAME: farmacia
+      ROBOTIN_CLIENTE_PASSWORD: ${ROBOTIN_CLIENTE_PASSWORD:?Defina ROBOTIN_CLIENTE_PASSWORD}
+      ROBOTIN_FARMACEUTICO_PASSWORD: ${ROBOTIN_FARMACEUTICO_PASSWORD:?Defina ROBOTIN_FARMACEUTICO_PASSWORD}
+      ROBOTIN_GERENTE_PASSWORD: ${ROBOTIN_GERENTE_PASSWORD:?Defina ROBOTIN_GERENTE_PASSWORD}
+    ports:
+      - "${BASE_DATOS_BIND_HOST:-127.0.0.1}:8004:8004"
+    depends_on:
+      farmacia:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mcp-marketing:
+    build: ../../servidores/marketing
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET}
+      ORIGINS_PERMITIDOS: ${ORIGINS_PERMITIDOS:-}
+      MCP_BASE_DATOS_URL: http://mcp-base-datos:8004/mcp
+      MODELS_DIR: /app/models
+    ports:
+      - "${MARKETING_BIND_HOST:-127.0.0.1}:8003:8003"
+    volumes:
+      - ../../models:/app/models:ro,z
+    depends_on:
+      - mcp-base-datos
+    restart: unless-stopped

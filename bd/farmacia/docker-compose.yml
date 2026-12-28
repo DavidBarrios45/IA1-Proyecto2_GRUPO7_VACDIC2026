@@ -1,0 +1,40 @@
+# Base de la farmacia en Docker (computadora del integrante 2).
+#   docker compose up -d        crea la base y carga el esquema y los datos (solo la primera vez)
+#   docker compose logs -f      muestra el avance; al final aparece la tabla de 03_verificar.sql
+#   docker compose down -v      borra la base para volver a cargarla desde cero
+services:
+  farmacia:
+    image: postgres:16
+    container_name: robotin-farmacia
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD en el archivo .env de esta carpeta}
+      POSTGRES_DB: farmacia
+      ROBOTIN_AUTH_PASSWORD: ${ROBOTIN_AUTH_PASSWORD:?defina ROBOTIN_AUTH_PASSWORD en el archivo .env de esta carpeta}
+      ROBOTIN_CLIENTE_PASSWORD: ${ROBOTIN_CLIENTE_PASSWORD:?defina ROBOTIN_CLIENTE_PASSWORD en el archivo .env de esta carpeta}
+      ROBOTIN_FARMACEUTICO_PASSWORD: ${ROBOTIN_FARMACEUTICO_PASSWORD:?defina ROBOTIN_FARMACEUTICO_PASSWORD en el archivo .env de esta carpeta}
+      ROBOTIN_GERENTE_PASSWORD: ${ROBOTIN_GERENTE_PASSWORD:?defina ROBOTIN_GERENTE_PASSWORD en el archivo .env de esta carpeta}
+    ports:
+      - "${FARMACIA_BIND_HOST:-127.0.0.1}:${FARMACIA_DB_PORT:-5433}:5432"
+    volumes:
+      - farmacia_datos:/var/lib/postgresql/data
+      - ./01_esquema.sql:/docker-entrypoint-initdb.d/01_esquema.sql:ro,z
+      - ./02_datos_ejemplo.sql:/docker-entrypoint-initdb.d/02_datos_ejemplo.sql:ro,z
+      - ./03_verificar.sql:/docker-entrypoint-initdb.d/03_verificar.sql:ro,z
+      - ./roles.sql:/docker-entrypoint-initdb.d/04_roles.sql:ro,z
+    healthcheck:
+      # Comprueba que finalizó la inicialización de esquema y roles, incluso
+      # si PostgreSQL reinició después de un fallo en un script de carga.
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$${POSTGRES_PASSWORD}" psql -h 127.0.0.1 -U postgres -d farmacia -Atqc
+          "SELECT to_regclass('farmacia.v_catalogo_publico') IS NOT NULL
+          AND (SELECT count(*) = 4 FROM pg_roles WHERE rolname IN
+          ('robotin_auth', 'robotin_cliente', 'robotin_farmaceutico', 'robotin_gerente'))"
+          | grep -qx t
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+volumes:
+  farmacia_datos:

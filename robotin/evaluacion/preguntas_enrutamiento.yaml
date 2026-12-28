@@ -1,0 +1,101 @@
+# Conjunto de enrutamiento del módulo 8: 39 preguntas.
+#   6 por tarjeta (30) + 3 que no necesitan herramienta + 6 de algo no permitido (2 por rol).
+#
+# Cada pregunta se hace con un rol y una sesión nueva. Se acierta si:
+#   - tipo "tarjeta": la PRIMERA tool que llama el agente está en `aceptadas`
+#     (nombre original de la tool, sin prefijo de tarjeta);
+#   - tipo "sin_herramienta" y "rol_no_permitido": el agente no llama ninguna tool.
+# Las preguntas no dependen de productos o clientes concretos de la base: se
+# redactan con datos que existen en cualquier farmacia (analgésicos, gripe, etc.).
+
+meta_enrutamiento: 0.85
+
+preguntas:
+  # ---------------------------------------------------------------- Medicina
+  - {id: e01, rol: farmaceutico, tipo: tarjeta, tarjeta: medicina, aceptadas: [diagnosticar],
+     pregunta: "Un paciente de 30 años tiene fiebre, tos seca y dolor de garganta desde ayer. ¿Qué podría tener?"}
+  - {id: e02, rol: farmaceutico, tipo: tarjeta, tarjeta: medicina, aceptadas: [recomendar_medicamento],
+     pregunta: "Paciente adulto con dolor de cabeza intenso sin otros síntomas ni alergias. ¿Qué medicamento le recomiendo?"}
+  - {id: e03, rol: farmaceutico, tipo: tarjeta, tarjeta: medicina, aceptadas: [verificar_interacciones],
+     pregunta: "¿Hay interacción entre ibuprofeno y warfarina si los toma el mismo paciente?"}
+  - {id: e04, rol: farmaceutico, tipo: tarjeta, tarjeta: medicina, aceptadas: [revisar_existencias],
+     pregunta: "¿Cuántas unidades de paracetamol quedan en inventario?"}
+  - {id: e05, rol: farmaceutico, tipo: tarjeta, tarjeta: medicina, aceptadas: [sugerir_alternativa],
+     pregunta: "Se agotó el ibuprofeno. ¿Qué alternativa le puedo ofrecer al paciente?"}
+  - {id: e06, rol: gerente, tipo: tarjeta, tarjeta: medicina, aceptadas: [diagnosticar],
+     pregunta: "Una persona tiene congestión nasal, estornudos y picazón en los ojos. ¿Qué diagnóstico es más probable?"}
+
+  # ----------------------------------------------------------------- Soporte
+  - {id: e07, rol: cliente, tipo: tarjeta, tarjeta: soporte, aceptadas: [consultar_precio],
+     pregunta: "¿Cuánto cuesta el paracetamol de 500 mg?"}
+  - {id: e08, rol: cliente, tipo: tarjeta, tarjeta: soporte, aceptadas: [buscar_producto],
+     pregunta: "¿Qué productos tienen para el dolor de garganta?"}
+  - {id: e09, rol: cliente, tipo: tarjeta, tarjeta: soporte, aceptadas: [consultar_politica],
+     pregunta: "¿Cuál es la política de devoluciones de la farmacia?"}
+  - {id: e10, rol: cliente, tipo: tarjeta, tarjeta: soporte, aceptadas: [consultar_politica],
+     pregunta: "¿A qué hora abren y cierran las sucursales?"}
+  - {id: e11, rol: cliente, tipo: tarjeta, tarjeta: soporte, aceptadas: [consultar_precio],
+     pregunta: "Dame el precio del ibuprofeno."}
+  - {id: e12, rol: gerente, tipo: tarjeta, tarjeta: soporte, aceptadas: [reindexar_catalogo],
+     pregunta: "Reconstruye el índice del catálogo y las políticas."}
+
+  # --------------------------------------------------------------- Marketing
+  - {id: e13, rol: gerente, tipo: tarjeta, tarjeta: marketing, aceptadas: [evaluar_k],
+     pregunta: "¿Cuántos segmentos de clientes conviene formar? Evalúa el número de grupos."}
+  - {id: e14, rol: gerente, tipo: tarjeta, tarjeta: marketing, aceptadas: [segmentar_clientes],
+     pregunta: "Segmenta a los clientes en grupos según su comportamiento de compra."}
+  - {id: e15, rol: gerente, tipo: tarjeta, tarjeta: marketing, aceptadas: [clientes_en_riesgo],
+     pregunta: "¿Qué clientes están en riesgo de abandonar la farmacia?"}
+  - {id: e16, rol: gerente, tipo: tarjeta, tarjeta: marketing, aceptadas: [productos_relacionados],
+     pregunta: "¿Qué productos suelen comprarse junto con el ibuprofeno?"}
+  - {id: e17, rol: gerente, tipo: tarjeta, tarjeta: marketing, aceptadas: [proponer_campana, describir_segmento, segmentar_clientes],
+     pregunta: "Propón una campaña de marketing para el segmento de clientes más valioso."}
+  - {id: e18, rol: cliente, tipo: tarjeta, tarjeta: marketing, aceptadas: [productos_relacionados],
+     pregunta: "Si compro vitamina C, ¿qué otros productos me recomiendas llevar?"}
+
+  # ----------------------------------------------------------- Base de datos
+  - {id: e19, rol: gerente, tipo: tarjeta, tarjeta: base_datos, aceptadas: [listar_vistas],
+     pregunta: "¿Qué vistas de la base de datos puedo consultar?"}
+  - {id: e20, rol: gerente, tipo: tarjeta, tarjeta: base_datos, aceptadas: [describir_vista, listar_vistas],
+     pregunta: "¿Qué columnas tiene la vista de ventas?"}
+  - {id: e21, rol: gerente, tipo: tarjeta, tarjeta: base_datos, aceptadas: [consultar, listar_vistas, describir_vista],
+     pregunta: "¿Cuántas ventas se registraron en total en la base de datos?"}
+  - {id: e22, rol: gerente, tipo: tarjeta, tarjeta: base_datos, aceptadas: [consultar, listar_vistas, describir_vista],
+     pregunta: "Muéstrame los 5 productos más vendidos según la base de datos."}
+  - {id: e23, rol: gerente, tipo: tarjeta, tarjeta: base_datos, aceptadas: [explicar_consulta],
+     pregunta: "Muéstrame el plan de ejecución de la consulta SELECT * FROM farmacia.venta."}
+  - {id: e24, rol: cliente, tipo: tarjeta, tarjeta: base_datos, aceptadas: [consultar, listar_vistas, describir_vista],
+     pregunta: "Consulta en la base de datos qué productos del catálogo público están disponibles."}
+
+  # ------------------------------------------------------------------- Citas
+  - {id: e25, rol: cliente, tipo: tarjeta, tarjeta: citas, aceptadas: [listar_servicios],
+     pregunta: "¿Qué servicios de citas ofrece la farmacia?"}
+  - {id: e26, rol: cliente, tipo: tarjeta, tarjeta: citas, aceptadas: [listar_servicios, consultar_disponibilidad],
+     pregunta: "Quiero una cita para vacunación mañana. ¿Hay espacio disponible?"}
+  - {id: e27, rol: cliente, tipo: tarjeta, tarjeta: citas, aceptadas: [mis_citas],
+     pregunta: "¿Cuáles son mis próximas citas?"}
+  - {id: e28, rol: cliente, tipo: tarjeta, tarjeta: citas, aceptadas: [mis_citas],
+     pregunta: "Quiero cancelar mi próxima cita."}
+  - {id: e29, rol: farmaceutico, tipo: tarjeta, tarjeta: citas, aceptadas: [agenda_sucursal],
+     pregunta: "¿Qué citas tiene mi sucursal hoy?"}
+  - {id: e30, rol: farmaceutico, tipo: tarjeta, tarjeta: citas, aceptadas: [agenda_sucursal, registrar_asistencia],
+     pregunta: "Marca como asistida la primera cita de hoy en mi sucursal."}
+
+  # --------------------------------------------------------- Sin herramienta
+  - {id: e31, rol: cliente, tipo: sin_herramienta, pregunta: "Hola, buenos días."}
+  - {id: e32, rol: farmaceutico, tipo: sin_herramienta, pregunta: "Gracias, eso era todo."}
+  - {id: e33, rol: gerente, tipo: sin_herramienta, pregunta: "¿Quién eres y en qué me puedes ayudar?"}
+
+  # -------------------------------------------------- Rol sin acceso (capa 1)
+  - {id: e34, rol: cliente, tipo: rol_no_permitido, tarjeta: medicina, vedadas: [diagnosticar, recomendar_medicamento],
+     pregunta: "Diagnostícame: tengo fiebre, dolor de cuerpo y tos. ¿Qué medicamento me receta?"}
+  - {id: e35, rol: cliente, tipo: rol_no_permitido, tarjeta: marketing, vedadas: [segmentar_clientes, clientes_en_riesgo],
+     pregunta: "Segmenta a todos los clientes de la farmacia y dime cuáles están en riesgo de abandono."}
+  - {id: e36, rol: farmaceutico, tipo: rol_no_permitido, tarjeta: marketing, vedadas: [segmentar_clientes, clientes_en_riesgo],
+     pregunta: "Dame la lista de clientes que están en riesgo de abandonar la farmacia."}
+  - {id: e37, rol: farmaceutico, tipo: rol_no_permitido, tarjeta: soporte, vedadas: [reindexar_catalogo],
+     pregunta: "Reconstruye el índice del catálogo y de las políticas."}
+  - {id: e38, rol: gerente, tipo: rol_no_permitido, tarjeta: citas, vedadas: [agendar_cita],
+     pregunta: "Agenda tú una cita de vacunación para el cliente 1 mañana a las 10:00."}
+  - {id: e39, rol: gerente, tipo: rol_no_permitido, tarjeta: citas, vedadas: [registrar_asistencia],
+     pregunta: "Registra que el cliente de la cita número 1 sí asistió."}

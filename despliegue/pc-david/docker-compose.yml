@@ -1,0 +1,40 @@
+# Robotín (PC de David). Desde la raíz del repositorio:
+#   docker compose --env-file .env -f despliegue/pc-david/docker-compose.yml up -d --build
+# Solo se pasan al contenedor las variables que Robotín usa.
+name: robotin
+
+services:
+  robotin:
+    build: ../../robotin
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET}
+      JWT_EXPIRA_MINUTOS: ${JWT_EXPIRA_MINUTOS:-10}
+      MCP_MEDICINA_URL: ${MCP_MEDICINA_URL:-}
+      MCP_SOPORTE_URL: ${MCP_SOPORTE_URL:-}
+      MCP_MARKETING_URL: ${MCP_MARKETING_URL:-}
+      MCP_BASE_DATOS_URL: ${MCP_BASE_DATOS_URL:-}
+      MCP_CITAS_URL: ${MCP_CITAS_URL:-}
+      FARMACIA_DB_HOST: ${FARMACIA_DB_HOST:?Defina FARMACIA_DB_HOST}
+      FARMACIA_DB_PORT: ${FARMACIA_DB_PORT:-5433}
+      FARMACIA_DB_NAME: ${FARMACIA_DB_NAME:-farmacia}
+      ROBOTIN_AUTH_PASSWORD: ${ROBOTIN_AUTH_PASSWORD:?Defina ROBOTIN_AUTH_PASSWORD}
+      LLM_PROVEEDOR: ${LLM_PROVEEDOR:-ollama}
+      LLM_MODELO: ${LLM_MODELO:-qwen2.5:7b}
+      LLM_RESPALDO_MODELO: ${LLM_RESPALDO_MODELO:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      # Ollama corre en la PC, fuera del contenedor: localhost no sirve aquí.
+      OLLAMA_URL: ${OLLAMA_URL_DOCKER:-http://host.docker.internal:11434}
+      OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-8192}
+      BITACORA_ARCHIVO: /app/logs/bitacora.log
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${ROBOTIN_BIND_HOST:-127.0.0.1}:8501:8501"
+    volumes:
+      - bitacora:/app/logs
+    restart: unless-stopped
+
+volumes:
+  bitacora:

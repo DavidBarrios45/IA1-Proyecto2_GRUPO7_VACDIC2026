@@ -1,0 +1,51 @@
+name: Citas MCP
+
+# Se ejecuta desde ci.yml.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    env:
+      CITAS_ADMIN_DSN: postgresql://postgres:local-test-postgres@127.0.0.1:5432/citas_test
+      ROBOTIN_CITAS_PASSWORD: local-test-citas
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-test-postgres
+          POSTGRES_DB: citas_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      # El repositorio usa SHA-256. El archivo de la API preserva el commit exacto.
+      - name: Descargar el código del commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r servidores/citas/requirements.txt pytest
+      - name: Preparar base descartable
+        run: |
+          psql "$CITAS_ADMIN_DSN" -v ON_ERROR_STOP=1 -f bd/citas/citas.sql
+          psql "$CITAS_ADMIN_DSN" -v ON_ERROR_STOP=1 -f bd/citas/02_datos_ejemplo.sql
+      - name: Comprobar configuración de calendarios
+        run: |
+          export GOOGLE_CALENDAR_ID_SUCURSAL_1=calendario-prueba-1
+          export GOOGLE_CALENDAR_ID_SUCURSAL_2=calendario-prueba-2
+          psql "$CITAS_ADMIN_DSN" -v ON_ERROR_STOP=1 -f bd/citas/05_configurar_calendarios.sql
+          export GOOGLE_CALENDAR_ID_SUCURSAL_1= GOOGLE_CALENDAR_ID_SUCURSAL_2=
+          psql "$CITAS_ADMIN_DSN" -v ON_ERROR_STOP=1 -f bd/citas/05_configurar_calendarios.sql
+          test "$(psql "$CITAS_ADMIN_DSN" -Atc "SELECT count(DISTINCT sucursal_id) = 2 AND bool_and(calendario_google = 'calendario-prueba-' || sucursal_id) FROM agenda.horario_atencion WHERE sucursal_id IN (1, 2)")" = t
+      - run: python -m pytest -q bd/citas/pruebas servidores/citas/tests

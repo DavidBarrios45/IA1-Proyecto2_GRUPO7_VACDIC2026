@@ -1,0 +1,29 @@
+name: Error
+description: Algo no funciona como debería
+title: "Error: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué pasa
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Cómo reproducirlo
+      description: Pasos, comando o pregunta enviada a Robotín.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Qué se esperaba
+    validations:
+      required: true
+  - type: textarea
+    id: contexto
+    attributes:
+      label: Contexto
+      description: Servidor y puerto, rol, versión, y capturas o trazas. No pegues tokens ni credenciales.

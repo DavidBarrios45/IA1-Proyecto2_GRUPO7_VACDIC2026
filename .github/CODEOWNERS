@@ -1,0 +1,22 @@
+# Cada carpeta lista a su responsable y a su revisor principal
+# (Nicole → Álvaro · Álvaro → David · Enner → Nicole · David → Enner).
+# GitHub pide la revisión automáticamente; no bloquea la integración por sí solo.
+
+/servidores/medicina/   @Yuliniclee @AlvaroCeballos
+/servidores/soporte/    @Yuliniclee @AlvaroCeballos
+
+/servidores/marketing/  @AlvaroCeballos @DavidBarrios45
+/servidores/base-datos/ @AlvaroCeballos @DavidBarrios45
+/bd/farmacia/           @AlvaroCeballos @DavidBarrios45
+
+/servidores/citas/      @ennero @Yuliniclee
+/bd/citas/              @ennero @Yuliniclee
+/analitica/limpieza/    @ennero @Yuliniclee
+/analitica/pipeline/    @ennero @Yuliniclee
+
+/robotin/               @DavidBarrios45 @ennero
+/models/                @AlvaroCeballos @Yuliniclee
+
+/docs/                  @DavidBarrios45 @ennero
+/despliegue/            @DavidBarrios45 @ennero
+/.github/               @DavidBarrios45 @ennero

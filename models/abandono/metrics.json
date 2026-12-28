@@ -1,0 +1,198 @@
+{
+  "version": "1.0.0",
+  "fecha_corte": "2026-10-01",
+  "fecha_scoring": "2026-11-30",
+  "fechas_entrenamiento": [
+    "2025-09-06",
+    "2025-10-06",
+    "2025-11-05",
+    "2025-12-05",
+    "2026-01-04",
+    "2026-02-03",
+    "2026-03-05",
+    "2026-04-04",
+    "2026-05-04",
+    "2026-06-03",
+    "2026-07-03",
+    "2026-08-02"
+  ],
+  "horizonte_dias": 60,
+  "clasificador": "logistica",
+  "umbral": 0.65,
+  "umbral_optimo_costo": 0.65,
+  "tratamiento_desbalance": "pesos balanceados por clase (class_weight='balanced' / sample_weight inverso) + ajuste de umbral por costo",
+  "parametros_costo": {
+    "margen_esperado_horizonte": 164.75,
+    "costo_campana_por_cliente": 24.71,
+    "tasa_exito_retencion": 0.35,
+    "costo_fn": 164.75,
+    "costo_fp": 24.71
+  },
+  "metricas": {
+    "precision": 0.8667,
+    "recall": 0.9286,
+    "f1": 0.8966,
+    "roc_auc": 0.9609
+  },
+  "matriz_confusion": [
+    [
+      72,
+      6
+    ],
+    [
+      3,
+      39
+    ]
+  ],
+  "linea_base": {
+    "regla": "recencia_dias > 45",
+    "precision": 0.9487,
+    "recall": 0.881,
+    "f1": 0.9136,
+    "roc_auc": 0.9277,
+    "matriz_confusion": [
+      [
+        76,
+        2
+      ],
+      [
+        5,
+        37
+      ]
+    ]
+  },
+  "variables_entrada": [
+    "recencia_dias",
+    "frecuencia_total",
+    "frecuencia_90d",
+    "frecuencia_30d",
+    "monto_total",
+    "monto_90d",
+    "ticket_promedio",
+    "tendencia_compras_90d",
+    "intervalo_promedio_dias",
+    "ratio_recencia_intervalo",
+    "uso_promociones_pct",
+    "descuento_promedio_pct",
+    "diversidad_categorias",
+    "afiliado_lealtad",
+    "antiguedad_dias"
+  ],
+  "importancias": {
+    "recencia_dias": 0.213065,
+    "frecuencia_total": 0.021123,
+    "frecuencia_90d": 0.001984,
+    "frecuencia_30d": 0.0,
+    "monto_total": 0.008303,
+    "monto_90d": 0.00235,
+    "ticket_promedio": 0.000427,
+    "tendencia_compras_90d": -0.000214,
+    "intervalo_promedio_dias": -0.001221,
+    "ratio_recencia_intervalo": 0.018559,
+    "uso_promociones_pct": 0.000641,
+    "descuento_promedio_pct": 0.000641,
+    "diversidad_categorias": 3.1e-05,
+    "afiliado_lealtad": -0.000305,
+    "antiguedad_dias": 0.005037
+  },
+  "estadisticas_variables": {
+    "recencia_dias": {
+      "media": 68.6034,
+      "desviacion": 95.6641
+    },
+    "frecuencia_total": {
+      "media": 27.9583,
+      "desviacion": 15.2071
+    },
+    "frecuencia_90d": {
+      "media": 5.2917,
+      "desviacion": 4.6537
+    },
+    "frecuencia_30d": {
+      "media": 1.7417,
+      "desviacion": 1.8596
+    },
+    "monto_total": {
+      "media": 2054.9483,
+      "desviacion": 1183.6791
+    },
+    "monto_90d": {
+      "media": 404.75,
+      "desviacion": 406.2045
+    },
+    "ticket_promedio": {
+      "media": 74.0066,
+      "desviacion": 21.8848
+    },
+    "tendencia_compras_90d": {
+      "media": -0.1417,
+      "desviacion": 2.3249
+    },
+    "intervalo_promedio_dias": {
+      "media": 15.3133,
+      "desviacion": 8.387
+    },
+    "ratio_recencia_intervalo": {
+      "media": 5.9585,
+      "desviacion": 10.993
+    },
+    "uso_promociones_pct": {
+      "media": 0.8665,
+      "desviacion": 1.4838
+    },
+    "descuento_promedio_pct": {
+      "media": 0.2599,
+      "desviacion": 0.4451
+    },
+    "diversidad_categorias": {
+      "media": 7.6917,
+      "desviacion": 1.3952
+    },
+    "afiliado_lealtad": {
+      "media": 0.5167,
+      "desviacion": 0.4997
+    },
+    "antiguedad_dias": {
+      "media": 410.525,
+      "desviacion": 42.8762
+    }
+  },
+  "comparacion_modelos": [
+    {
+      "modelo": "logistica",
+      "roc_auc": 0.9609,
+      "umbral_optimo_costo": 0.65,
+      "precision": 0.8667,
+      "recall": 0.9286,
+      "f1": 0.8966,
+      "costo_total_optimo": 1606.2
+    },
+    {
+      "modelo": "arbol",
+      "roc_auc": 0.955,
+      "umbral_optimo_costo": 0.65,
+      "precision": 0.9268,
+      "recall": 0.9048,
+      "f1": 0.9157,
+      "costo_total_optimo": 1672.11
+    },
+    {
+      "modelo": "gradient_boosting",
+      "roc_auc": 0.9518,
+      "umbral_optimo_costo": 0.45,
+      "precision": 0.8298,
+      "recall": 0.9286,
+      "f1": 0.8764,
+      "costo_total_optimo": 1655.62
+    },
+    {
+      "modelo": "bosque",
+      "roc_auc": 0.9499,
+      "umbral_optimo_costo": 0.55,
+      "precision": 0.8478,
+      "recall": 0.9286,
+      "f1": 0.8864,
+      "costo_total_optimo": 1630.91
+    }
+  ]
+}

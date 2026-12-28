@@ -1,0 +1,31 @@
+{
+  "name": "robotin-mcp-marketing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Servidor MCP de Marketing para Robotín (segmentación K-means y servicio de modelos)",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "ml-kmeans": "^7.0.1",
+    "onnxruntime-node": "^1.31.1",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vitest": "^3.2.4"
+  }
+}
