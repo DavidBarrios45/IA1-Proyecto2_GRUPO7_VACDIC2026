@@ -10,6 +10,8 @@
 
 Puedes empezar corrigiendo un paso del [manual de usuario](docs/usuario/README.md), reproduciendo un error con los [datos ficticios](datos/practica/) o añadiendo una prueba. Para estos aportes puedes trabajar sin acceso a la red del equipo.
 
+Consulta el [código de conducta](CODE_OF_CONDUCT.md) y la [política de seguridad](SECURITY.md) antes de compartir capturas o reportes.
+
 ## 1. Elige un issue
 
 Busca primero si alguien ya describió el problema. Si quieres trabajar en un issue abierto, deja un comentario con el cambio que propones. Si es nuevo, elige el formulario que corresponda.
@@ -55,6 +57,14 @@ Ejecuta las comprobaciones del componente que cambiaste desde la raíz del repos
 | Limpieza (M9) | `uv run --no-project --python 3.11 --with-requirements analitica/limpieza/requirements.txt --with pytest python -m pytest -q analitica/limpieza/tests` |
 | Soporte | `(cd servidores/soporte && go vet ./... && go test ./...)` |
 | Marketing | `(cd servidores/marketing && npm ci && npm run typecheck && npm test)` |
+
+Desde la raíz puedes reproducir la medición de cobertura de M9 con Python 3.11.
+
+```bash
+uv run --no-project --python 3.11 --with-requirements analitica/limpieza/requirements.txt \
+  --with pytest --with pytest-cov python -m pytest -q analitica/limpieza/tests \
+  --cov=analitica.limpieza.src --cov-report=term-missing
+```
 
 Para los demás módulos, consulta las [pruebas del manual técnico](docs/tecnica/manual-tecnico.md#14-pruebas-y-ci) y el [flujo de integración continua](.github/workflows/ci.yml). Si cambias una herramienta MCP, incluye una prueba o una [captura de MCP Inspector](docs/README.md#mcp-inspector) que permita verificar el resultado.
 

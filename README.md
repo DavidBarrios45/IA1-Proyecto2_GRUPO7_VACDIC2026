@@ -1,11 +1,13 @@
+<a id="top"></a>
+
 <div align="center">
 
-<img src="robotin/app/robotin.svg" alt="Mascota de Robotín" width="96" />
+<h1><img src="docs/media/robotin.svg" width="100%" alt="Robotín · Asistente inteligente de farmacia" /></h1>
 
-# Robotín
+**Consulta el catálogo, reserva citas y analiza las ventas de una farmacia simulada desde una misma conversación.**
 
-**Asistente de farmacia que responde consultas, gestiona citas y analiza ventas con cinco servidores MCP.**
-
+[![Versión 1.0.0](https://img.shields.io/badge/versi%C3%B3n-v1.0.0-116660)](CHANGELOG.md)
+[![Cobertura de M9 en v1.0.0](https://img.shields.io/badge/M9_v1.0.0-92%25-087766)](#resultados)
 [![CI](https://github.com/DavidBarrios45/IA1-Proyecto2_GRUPO7_VACDIC2026/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/DavidBarrios45/IA1-Proyecto2_GRUPO7_VACDIC2026/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![Go](https://img.shields.io/badge/Go-006D83?logo=go&logoColor=white)
@@ -16,7 +18,7 @@
 **Grupo 7 · Proyecto 2 · Inteligencia Artificial 1 · Universidad de San Carlos de Guatemala**<br/>
 Escuela de Vacaciones · Diciembre de 2026
 
-[Video · 1:42](docs/video/Robotin.mp4) · [Recorrido](#recorrido) · [Inicio rápido](#inicio-rápido) · [Arquitectura](#arquitectura) · [Analítica](#analítica) · [Equipo](#equipo) · [Contribuir](CONTRIBUTING.md) · [Documentación](docs/README.md)
+[Video · 1:42](docs/video/Robotin.mp4) · [Recorrido](#recorrido) · [Inicio rápido](#inicio-rápido) · [Arquitectura](#arquitectura) · [Analítica](#analítica) · [Resultados](#resultados) · [Equipo](#equipo) · [Contribuir](CONTRIBUTING.md) · [Documentación](docs/README.md)
 
 </div>
 
@@ -34,9 +36,16 @@ Una misma conversación puede pasar de consultar un precio a reservar una cita. 
 | [Farmacéutico](docs/usuario/capturas/manual/inicio-farmaceutico.png) | ¿Hay interacción entre ibuprofeno y warfarina? | La tarjeta de Medicina consulta las reglas en Prolog. |
 | [Gerencia](docs/usuario/capturas/manual/inicio-gerente.png) | ¿Qué productos suelen comprarse juntos? | Marketing consulta las reglas de asociación obtenidas de las ventas. |
 
+[![Robotín solicita confirmación para reservar y cancelar una cita](docs/media/citas.gif)](docs/video/README.md)
+
+<details>
+<summary>Ver las capturas de Citas y Marketing a tamaño completo</summary>
+
 | Confirmación de una cita | Productos relacionados |
 |:---:|:---:|
 | [![Resumen de la reserva antes de confirmar](docs/usuario/capturas/manual/reserva-confirmar.png)](docs/usuario/capturas/manual/reserva-confirmar.png) | [![Respuesta de Marketing con productos relacionados](docs/usuario/capturas/manual/relacion.png)](docs/usuario/capturas/manual/relacion.png) |
+
+</details>
 
 [Manual por rol](docs/usuario/README.md) · [Video por escenas y transcripción](docs/video/README.md) · [Ejemplo con varias tarjetas](docs/reportes/secuencia-encadenada.md)
 
@@ -111,7 +120,28 @@ En la **fase 2**, el [pipeline](analitica/pipeline/ejecutar.py) ejecuta la limpi
 
 [Parámetros de ejecución](analitica/README.md) · [Ensayo del pipeline](docs/reportes/ensayo-pipeline.md) · [Integración con Marketing](docs/reportes/ensayo-marketing-modelos.md)
 
+## Resultados
+
+Estas mediciones corresponden a los datos ficticios de práctica. Cada informe detalla el corte temporal y el método de evaluación.
+
+| Evaluación | Resultado | Interpretación |
+|---|---|---|
+| [M10 · Pronóstico](docs/reportes/bi-modulo10.md) | **MAE de 1,44** con Ridge | El error absoluto medio fue un 7,9 % menor que con la media móvil. |
+| [M11 · Abandono](docs/reportes/abandono-modulo11.md) | **ROC-AUC de 0,9609** con regresión logística | Con un umbral de 0,65 se detectaron 39 de 42 abandonos. La misma ventana sirvió para elegir el modelo y ajustar el umbral. |
+| [M12 · Asociación](docs/reportes/reglas-modulo12.md) | **8 reglas** en cuatro pares | Vitamina C y Vibranium-C aparecieron juntas 6,16 veces más de lo esperado si sus compras fueran independientes. |
+
+**Cobertura de M9 en v1.0.0** · Las [ocho pruebas de limpieza](analitica/limpieza/tests/) ejecutaron 181 de 196 líneas medibles (92 %). El [flujo de CI](.github/workflows/limpieza.yml) publica la medición de cada ejecución en el resumen de GitHub Actions.
+
 ## Equipo
+
+<table align="center">
+<tr>
+<td align="center"><a href="https://github.com/Yuliniclee"><img src="https://avatars.githubusercontent.com/u/126835335?s=144" width="72" alt="Perfil de Nicole" /><br/><strong>Nicole</strong></a></td>
+<td align="center"><a href="https://github.com/AlvaroCeballos"><img src="https://avatars.githubusercontent.com/u/160156912?s=144" width="72" alt="Perfil de Álvaro" /><br/><strong>Álvaro</strong></a></td>
+<td align="center"><a href="https://github.com/ennero"><img src="https://avatars.githubusercontent.com/u/159963896?s=144" width="72" alt="Perfil de Enner" /><br/><strong>Enner</strong></a></td>
+<td align="center"><a href="https://github.com/DavidBarrios45"><img src="https://avatars.githubusercontent.com/u/160565263?s=144" width="72" alt="Perfil de David" /><br/><strong>David</strong></a></td>
+</tr>
+</table>
 
 | Integrante | Responsabilidades |
 |---|---|
@@ -120,16 +150,26 @@ En la **fase 2**, el [pipeline](analitica/pipeline/ejecutar.py) ejecuta la limpi
 | [Enner](https://github.com/Ennero) | Citas, `citas.sql`, limpieza (M9) y pipeline parametrizado. |
 | [David](https://github.com/DavidBarrios45) · Capitán | Robotín, repositorio, CI, red, evaluación (M8) y pronóstico (M10). |
 
+## Hoja de ruta
+
+Estas propuestas están abiertas a discusión. Puedes [proponer una mejora](https://github.com/DavidBarrios45/IA1-Proyecto2_GRUPO7_VACDIC2026/issues/new?template=tarea.yml) para ayudar a definirlas.
+
+- [ ] Preparar una demostración local con datos ficticios y una agenda simulada que arranque con un solo comando.
+- [ ] Evaluar el modelo de abandono en un periodo posterior al ajuste del umbral.
+- [ ] Comparar el error del pronóstico por sucursal y semana en un tablero interactivo.
+
 ## Cómo contribuir
 
 ¿Encontraste un error o tienes una idea para Robotín? La [guía de contribución](CONTRIBUTING.md) explica cómo trabajar desde un fork, probar cada cambio y enviar un PR a `develop`.
 
 [Reportar un error](https://github.com/DavidBarrios45/IA1-Proyecto2_GRUPO7_VACDIC2026/issues/new?template=bug.yml) · [Proponer una mejora](https://github.com/DavidBarrios45/IA1-Proyecto2_GRUPO7_VACDIC2026/issues/new?template=tarea.yml) · [Convenciones del equipo](docs/gestion/convenciones.md)
 
+[Código de conducta](CODE_OF_CONDUCT.md) · [Reportar una vulnerabilidad](SECURITY.md) · [Historial de cambios](CHANGELOG.md) · [Citar Robotín](CITATION.cff)
+
 Usa [`.env.example`](.env.example) como plantilla local para `.env`. Mantén las credenciales fuera de Git.
 
 <div align="center">
 
-[Documentación](docs/README.md) · [Despliegue](despliegue/) · [Bases de datos](bd/) · [Scripts](scripts/) · [Automatización](.github/workflows/) · [Volver arriba](#robotín)
+[Documentación](docs/README.md) · [Despliegue](despliegue/) · [Bases de datos](bd/) · [Scripts](scripts/) · [Automatización](.github/workflows/) · [Volver arriba](#top)
 
 </div>

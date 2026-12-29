@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320">
+<title>Robotín · Asistente inteligente de farmacia</title>
+<defs>
+<linearGradient id="sea" x2="1" y2=".4"><stop stop-color="#061c26"/><stop offset="1" stop-color="#0a393e"/></linearGradient>
+<pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1.3" fill="#6de6cc" opacity=".13"/></pattern>
+</defs>
+<rect width="1280" height="320" rx="28" fill="url(#sea)"/>
+<rect x="600" width="650" height="320" fill="url(#dots)"/>
+<g transform="translate(0 160)" font-family="DejaVu Sans, sans-serif">
+<g fill="#70edcb" font-size="18" font-weight="bold" letter-spacing="3"><path d="M76 -100h22m-11 -11v22" stroke="#70edcb" stroke-width="6"/><text x="116" y="-93">IA 1  /  USAC  ·  GRUPO 7</text></g>
+<text x="68" y="31" font-size="122" letter-spacing="-6" fill="#f4fffc" font-weight="bold">Robotín</text>
+<text x="76" y="95" font-size="32" fill="#c3e8e4">Asistente inteligente de farmacia</text>
+<circle cx="915" r="146" fill="#0b4043" stroke="#205758"/>
+<circle cx="915" r="128" fill="#0e4b4b" stroke="#1c6963"/>
+<g transform="translate(971.7097516684125 -121.40833136256632)"><path d="M0 0L-56.70975166841254 121.40833136256632" stroke="#347776" stroke-width="2"/><circle r="25" fill="#104549" stroke="#3c9189"/><path d="M-12 0H-4L0 -10L5 10L9 0H15" stroke="#8bf4d6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g><g transform="translate(1083.7697652923998 -76.25348712274098)"><path d="M0 0L-168.76976529239982 76.25348712274098" stroke="#347776" stroke-width="2"/><circle r="25" fill="#104549" stroke="#3c9189"/><path d="M-12 6V0A12 12 0 0 1 12 0V6M-12 6H-8V-1H-12M12 6H8V-1H12M12 6Q12 12 3 12" stroke="#8bf4d6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g><g transform="translate(1127 0)"><path d="M0 0L-212 0" stroke="#347776" stroke-width="2"/><circle r="25" fill="#104549" stroke="#3c9189"/><path d="M-11 10V3M0 10V-6M11 10V-12" stroke="#8bf4d6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g><g transform="translate(1083.7697652923998 76.25348712274098)"><path d="M0 0L-168.76976529239982 -76.25348712274098" stroke="#347776" stroke-width="2"/><circle r="25" fill="#104549" stroke="#3c9189"/><path d="M-12 -7C-12 -14 12 -14 12 -7S-12 0 -12 -7V8C-12 15 12 15 12 8V-7M-12 0C-12 7 12 7 12 0" stroke="#8bf4d6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g><g transform="translate(971.7097516684125 121.40833136256632)"><path d="M0 0L-56.70975166841254 -121.40833136256632" stroke="#347776" stroke-width="2"/><circle r="25" fill="#104549" stroke="#3c9189"/><path d="M-12 -8H12V12H-12ZM-12 -2H12M-6 -12V-6M6 -12V-6M-5 5L-1 8L5 2" stroke="#8bf4d6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+<g transform="translate(806 -96) scale(2.16)">
+        <path d="M50 9v14" stroke="#116660" stroke-width="5"/>
+        <circle cx="50" cy="9" r="6" fill="#18bda0"/>
+        <rect x="2" y="40" width="96" height="24" rx="10" fill="#159d8a"/>
+        <rect x="10" y="20" width="80" height="62" rx="25" fill="#b0f3df" stroke="#116660" stroke-width="3"/>
+        <rect x="18" y="29" width="64" height="43" rx="18" fill="#103c40"/>
+        <path d="M35 45v7m30-7v7" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+        <path d="M44 56q6 7 12 0" fill="none" stroke="#72f4cb" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="81" cy="71" r="15" fill="#087766"/>
+        <path d="M81 63v16m-8-8h16" stroke="#fff" stroke-width="4"/></g>
+
+</g></svg>

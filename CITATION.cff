@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "Si utilizas Robotín en tu trabajo, cita esta versión del software."
+type: software
+title: "Robotín: asistente inteligente de farmacia con MCP y analítica de ventas"
+authors:
+  - given-names: Yulianne Nicole
+    family-names: López Elias
+  - given-names: Álvaro
+    family-names: Ceballos
+  - given-names: Enner
+    family-names: Mendizabal
+  - given-names: David
+    family-names: Barrios
+version: "1.0.0"
+date-released: 2026-12-27
+commit: 2eea42f5428399145baa6212b186b5c49b855b1ad4c1e74469119590800ba8ee
+repository-code: "https://github.com/DavidBarrios45/IA1-Proyecto2_GRUPO7_VACDIC2026"
+license: MIT
+keywords:
+  - Model Context Protocol
+  - inteligencia artificial
+  - aprendizaje automático
+  - farmacia
