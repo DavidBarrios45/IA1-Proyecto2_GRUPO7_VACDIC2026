@@ -1,0 +1,50 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      acciones:
+        patterns: ["*"]
+
+  - package-ecosystem: "pip"
+    directories:
+      - "/analitica/*"
+      - "/bd/farmacia/pruebas"
+      - "/robotin"
+      - "/servidores/citas"
+      - "/servidores/medicina"
+    schedule:
+      interval: "monthly"
+    groups:
+      python:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "gomod"
+    directories:
+      - "/servidores/base-datos"
+      - "/servidores/soporte"
+    schedule:
+      interval: "monthly"
+    groups:
+      go:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "npm"
+    directory: "/servidores/marketing"
+    schedule:
+      interval: "monthly"
+    groups:
+      marketing:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "docker"
+    directories:
+      - "/robotin"
+      - "/servidores/*"
+    schedule:
+      interval: "monthly"
+    groups:
+      imagenes:
+        update-types: ["minor", "patch"]
