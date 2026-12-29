@@ -16,7 +16,7 @@
 **Grupo 7 · Proyecto 2 · Inteligencia Artificial 1 · Universidad de San Carlos de Guatemala**<br/>
 Escuela de Vacaciones · Diciembre de 2026
 
-[Video · 1:42](docs/video/Robotin.mp4) · [Recorrido](#recorrido) · [Inicio rápido](#inicio-rápido) · [Arquitectura](#arquitectura) · [Analítica](#analítica) · [Equipo](#equipo) · [Documentación](docs/README.md)
+[Video · 1:42](docs/video/Robotin.mp4) · [Recorrido](#recorrido) · [Inicio rápido](#inicio-rápido) · [Arquitectura](#arquitectura) · [Analítica](#analítica) · [Equipo](#equipo) · [Contribuir](CONTRIBUTING.md) · [Documentación](docs/README.md)
 
 </div>
 
@@ -120,9 +120,11 @@ En la **fase 2**, el [pipeline](analitica/pipeline/ejecutar.py) ejecuta la limpi
 | [Enner](https://github.com/Ennero) | Citas, `citas.sql`, limpieza (M9) y pipeline parametrizado. |
 | [David](https://github.com/DavidBarrios45) · Capitán | Robotín, repositorio, CI, red, evaluación (M8) y pronóstico (M10). |
 
-## Colaboración
+## Cómo contribuir
 
-Abre un issue con responsable, etiquetas y criterios de aceptación. Sigue las [convenciones del equipo](docs/gestion/convenciones.md) y dirige el PR a `develop`. La rama `main` está protegida y requiere aprobación de otro integrante y CI en verde.
+¿Encontraste un error o tienes una idea para Robotín? La [guía de contribución](CONTRIBUTING.md) explica cómo trabajar desde un fork, probar cada cambio y enviar un PR a `develop`.
+
+[Reportar un error](https://github.com/DavidBarrios45/IA1-Proyecto2_GRUPO7_VACDIC2026/issues/new?template=bug.yml) · [Proponer una mejora](https://github.com/DavidBarrios45/IA1-Proyecto2_GRUPO7_VACDIC2026/issues/new?template=tarea.yml) · [Convenciones del equipo](docs/gestion/convenciones.md)
 
 Usa [`.env.example`](.env.example) como plantilla local para `.env`. Mantén las credenciales fuera de Git.
 
