@@ -1,12 +1,12 @@
 module soporte
 
-go 1.25.0
+go 1.26.0
 
 require (
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/philippgille/chromem-go v0.7.0
-	golang.org/x/sync v0.20.0
+	golang.org/x/sync v0.25.0
 )
 
 require (
