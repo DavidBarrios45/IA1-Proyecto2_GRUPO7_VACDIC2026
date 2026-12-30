@@ -39,7 +39,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
         run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - run: python -m pip install -r bd/farmacia/pruebas/requirements.txt
@@ -53,7 +53,7 @@ jobs:
           psql "$FARMACIA_ADMIN_DSN" -v ON_ERROR_STOP=1 -f bd/farmacia/roles.sql
       - name: Ejecutar pruebas de permisos de PostgreSQL (roles.sql)
         run: python -m pytest -v bd/farmacia/pruebas
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: servidores/base-datos/go.mod
       - name: Ejecutar pruebas del servidor MCP Base de datos contra PostgreSQL real

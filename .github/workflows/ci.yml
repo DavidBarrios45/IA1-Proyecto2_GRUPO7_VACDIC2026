@@ -33,7 +33,7 @@ jobs:
       # Pruebas de la lógica en Prolog (plunit). Sale 0 si pasan, 1 si falla alguna.
       - name: Pruebas de Prolog (plunit)
         run: swipl -g 'catch((run_tests -> T=0 ; T=1), _, T=2), halt(T)' servidores/medicina/prolog/pruebas/motor_test.pl
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - run: python -m pip install -r servidores/medicina/requirements.txt pytest
@@ -51,7 +51,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
         run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.25'
       - name: Vet y pruebas
@@ -70,7 +70,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
         run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
           cache: npm
@@ -131,7 +131,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FUENTE: ${{ github.event.pull_request.head.sha || github.sha }}
         run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       # Las pruebas del agente levantan el servidor de Citas con una agenda simulada.
@@ -161,7 +161,7 @@ jobs:
           if [ -n "$BASE" ]; then
             gh api "repos/$GITHUB_REPOSITORY/tarball/$BASE" | tar -xz --strip-components=1 -C "$RUNNER_TEMP/base"
           fi
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Pruebas del revisor
