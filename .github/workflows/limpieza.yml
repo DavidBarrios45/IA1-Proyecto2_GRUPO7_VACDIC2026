@@ -20,6 +20,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install -r analitica/pipeline/requirements.txt pytest
-      - run: python -m pytest -q analitica/limpieza/tests analitica/pipeline/tests
+      - run: python -m pip install -r analitica/pipeline/requirements.txt pytest pytest-cov
+      - name: Pruebas y cobertura de limpieza (M9)
+        run: |
+          python -m pytest -q analitica/limpieza/tests --cov=analitica.limpieza.src --cov-report=term-missing --cov-report=markdown:coverage-m9.md
+          cat coverage-m9.md >> "$GITHUB_STEP_SUMMARY"
+      - run: python -m pytest -q analitica/pipeline/tests
       - run: python -m analitica.limpieza.src.limpieza datos/practica "$RUNNER_TEMP/robotin-m9"

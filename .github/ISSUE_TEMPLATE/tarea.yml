@@ -1,6 +1,5 @@
-name: Tarea
+name: Mejora o tarea
 description: Funcionalidad o trabajo del backlog, redactado como historia de usuario
-title: "T?.? "
 body:
   - type: textarea
     id: historia
@@ -15,8 +14,8 @@ body:
       label: Criterios de aceptación
       description: Lista verificable, uno por línea.
       value: |
-        - [ ] 
-        - [ ] 
+        - [ ]
+        - [ ]
     validations:
       required: true
   - type: input
@@ -27,5 +26,6 @@ body:
   - type: markdown
     attributes:
       value: |
-        Antes de crear el issue: asigna responsable, una etiqueta de fase (`fase-1` o `fase-2`),
-        una o más de componente y el milestone. Convenciones en `docs/gestion/convenciones.md`.
+        Si contribuyes desde un fork, el equipo completará la clasificación de la tarea.
+        Si formas parte del equipo, incluye el código de tarea en el título y asigna
+        responsable, fase, componente e hito según las convenciones del proyecto.
