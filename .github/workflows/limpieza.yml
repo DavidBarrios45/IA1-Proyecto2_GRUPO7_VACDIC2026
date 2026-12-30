@@ -19,7 +19,7 @@ jobs:
         run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - run: python -m pip install -r analitica/pipeline/requirements.txt pytest pytest-cov
       - name: Pruebas y cobertura de limpieza (M9)
         run: |
