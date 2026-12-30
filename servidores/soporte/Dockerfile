@@ -1,5 +1,5 @@
 # Etapa de compilación: construye el binario estático de Soporte.
-FROM golang:1.25 AS build
+FROM golang:1.27 AS build
 WORKDIR /app
 # Primero las dependencias, para aprovechar la caché de capas.
 COPY go.mod go.sum ./

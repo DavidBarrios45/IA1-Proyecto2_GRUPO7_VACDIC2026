@@ -1,2 +1,2 @@
 -r ../limpieza/requirements.txt
-mlxtend>=0.23,<1
+mlxtend>=0.25.0,<1
