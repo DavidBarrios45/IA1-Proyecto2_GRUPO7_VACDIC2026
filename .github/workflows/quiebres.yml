@@ -20,7 +20,7 @@ jobs:
         run: gh api "repos/$GITHUB_REPOSITORY/tarball/$FUENTE" | tar -xz --strip-components=1
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - run: python -m pip install -r analitica/quiebres/requirements.txt pytest
       - run: python -m pytest -q analitica/quiebres/tests
       # El notebook debe tener exactamente una celda etiquetada 'parameters' (contrato papermill).
