@@ -711,7 +711,7 @@ describe("Servidor MCP Marketing: 8 tools, 5 resources, 3 prompts, roles y artef
       });
       expect(sinK.isError).toBe(true);
       expect((sinK.content as Array<{ text: string }>)[0].text).toContain(
-        "Required",
+        "expected number, received undefined at k",
       );
 
       const segRes3 = parsearTextoTool(
